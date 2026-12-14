@@ -19,6 +19,15 @@ import javax.inject.Inject
 
 enum class PlaylistOrderResult { SAVED, UNCHANGED, STALE }
 
+sealed interface PlaylistPickWriteResult {
+    data object Saved : PlaylistPickWriteResult
+    data object MissingPlaylist : PlaylistPickWriteResult
+    data object MissingMedia : PlaylistPickWriteResult
+    data object MissingEntries : PlaylistPickWriteResult
+    data class Duplicates(val paths: Set<String>) : PlaylistPickWriteResult
+    data object RepeatedEntries : PlaylistPickWriteResult
+}
+
 /**
  * Manajemen playlist manual (Blueprint Bagian 7 & Milestone 10).
  * Judul dan durasi entri diambil dari MediaStore saat video
@@ -67,6 +76,44 @@ class PlaylistRepository @Inject constructor(
             appendEntries(playlistId, entries)
             true
         }
+    }
+
+    suspend fun addPickedVideos(
+        playlistId: Long,
+        paths: List<String>,
+        approvedDuplicates: Set<String>
+    ): PlaylistPickWriteResult {
+        val entries = prepareEntries(paths)
+        if (entries.any { (_, video) -> video == null }) return PlaylistPickWriteResult.MissingMedia
+        return database.withWriteTransaction {
+            if (!playlistDao.exists(playlistId)) return@withWriteTransaction PlaylistPickWriteResult.MissingPlaylist
+            val existing = entryDao.getByPlaylistOnce(playlistId).mapTo(hashSetOf()) { it.videoPath }
+            val duplicates = paths.filterTo(linkedSetOf()) { it in existing }
+            if (!approvedDuplicates.containsAll(duplicates)) {
+                return@withWriteTransaction PlaylistPickWriteResult.Duplicates(duplicates)
+            }
+            appendEntries(playlistId, entries)
+            PlaylistPickWriteResult.Saved
+        }
+    }
+
+    suspend fun removePickedVideos(
+        playlistId: Long,
+        paths: List<String>,
+        removeAll: Boolean?
+    ): PlaylistPickWriteResult = database.withWriteTransaction {
+        if (!playlistDao.exists(playlistId)) return@withWriteTransaction PlaylistPickWriteResult.MissingPlaylist
+        val entries = entryDao.getByPlaylistOnce(playlistId).groupBy { it.videoPath }
+        val selected = paths.map { entries[it].orEmpty() }
+        if (selected.any { it.isEmpty() }) return@withWriteTransaction PlaylistPickWriteResult.MissingEntries
+        if (removeAll == null && selected.any { it.size > 1 }) {
+            return@withWriteTransaction PlaylistPickWriteResult.RepeatedEntries
+        }
+        selected.forEach { matches ->
+            val toRemove = if (removeAll == true) matches else matches.take(1)
+            toRemove.forEach { entryDao.deleteById(it.id) }
+        }
+        PlaylistPickWriteResult.Saved
     }
 
     suspend fun createPlaylistWithVideos(name: String, videoPaths: List<String>) {

@@ -1,5 +1,6 @@
 package com.azavern.aviplayer.ui.home.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,7 +26,8 @@ import com.azavern.aviplayer.R
 fun SearchBarComponent(
     query: String,
     onQueryChange: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    @StringRes placeholder: Int = R.string.home_search_hint
 ) {
     OutlinedTextField(
         value = query,
@@ -33,7 +35,7 @@ fun SearchBarComponent(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        placeholder = { Text(stringResource(R.string.home_search_hint)) },
+        placeholder = { Text(stringResource(placeholder)) },
         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
         trailingIcon = {
             if (query.isNotEmpty()) {

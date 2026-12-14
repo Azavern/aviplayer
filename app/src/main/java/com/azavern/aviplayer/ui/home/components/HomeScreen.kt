@@ -190,8 +190,10 @@ fun HomeScreen(
         HomeBarStyle.contentReserve(maxOf(estimatedHeight, with(density) { measuredBarsHeight.toDp() }))
     }
 
-    BackHandler(enabled = uiState.selectionMode || detailOpen) {
+    val playlistPicker = uiState.playlistPicker
+    BackHandler(enabled = playlistPicker != null || uiState.selectionMode || detailOpen) {
         when {
+            playlistPicker != null -> viewModel.onPlaylistPickerBack()
             uiState.selectionMode -> viewModel.exitSelectionMode()
             folderDetailOpen -> closeFolder()
             else -> closePlaylist()
@@ -201,6 +203,7 @@ fun HomeScreen(
     val background = MaterialTheme.colorScheme.background
     Scaffold(
         topBar = {
+            if (playlistPicker != null) return@Scaffold
             if (uiState.selectionMode) {
                 // Bar mode seleksi (referensi Veo): X | "Terpilih n/total" | pilih semua.
                 TopAppBar(
@@ -258,6 +261,17 @@ fun HomeScreen(
             }
         }
     ) { innerPadding ->
+        if (playlistPicker != null) {
+            PlaylistVideoPickerScreen(
+                picker = playlistPicker,
+                state = uiState,
+                viewModel = viewModel,
+                permissionContent = { PermissionContent(onRequestPermission) },
+                modifier = Modifier.fillMaxSize().padding(innerPadding)
+                    .consumeWindowInsets(innerPadding).imePadding()
+            )
+            return@Scaffold
+        }
         Box(
             modifier = Modifier.fillMaxSize()
                 .padding(innerPadding)
@@ -384,6 +398,10 @@ fun HomeScreen(
                                 playlist = openPlaylist,
                                 entries = uiState.playlistEntries,
                                 onBack = closePlaylist,
+                                isLoading = uiState.playlistEntriesLoading,
+                                hasError = uiState.playlistEntriesError,
+                                onRetry = { viewModel.onPlaylistClicked(openPlaylist.id) },
+                                onAddVideos = viewModel::openPlaylistPicker,
                                 onPlayAll = {
                                     uiState.playlistEntries.firstOrNull()?.let(viewModel::onPlayPlaylist)
                                 },

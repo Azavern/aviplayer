@@ -15,6 +15,7 @@ import com.azavern.aviplayer.data.model.VideoItem
 import com.azavern.aviplayer.data.repository.FolderRepository
 import com.azavern.aviplayer.data.repository.PlaybackRepository
 import com.azavern.aviplayer.data.repository.PlaylistOrderResult
+import com.azavern.aviplayer.data.repository.PlaylistPickWriteResult
 import com.azavern.aviplayer.data.repository.PlaylistRepository
 import com.azavern.aviplayer.data.repository.SettingsRepository
 import com.azavern.aviplayer.data.repository.VideoRepository
@@ -59,6 +60,7 @@ class HomeViewModel @Inject constructor(
     private var folderGridJob: Job? = null
     private var folderVideoJob: Job? = null
     private var playlistEntriesJob: Job? = null
+    private var pickerVideosJob: Job? = null
     private var storedPlaylistEntries = emptyList<PlaylistEntry>()
 
     init {
@@ -89,11 +91,14 @@ class HomeViewModel @Inject constructor(
     fun onPermissionResult(granted: Boolean) {
         _uiState.update { it.copy(hasPermission = granted) }
         if (granted) {
+            if (_uiState.value.playlistPicker != null) loadPickerVideos()
             loadVideos()
             loadFolders()
             _uiState.value.activeFolder?.let { loadFolderVideos(it) }
             loadPlaylists()
             refreshPlaybackInfo()
+        } else {
+            pickerVideosJob?.cancel()
         }
     }
 
@@ -398,14 +403,21 @@ class HomeViewModel @Inject constructor(
     /** Buka detail playlist: muat entrinya dan ikuti perubahannya. */
     fun onPlaylistClicked(playlistId: Long) {
         storedPlaylistEntries = emptyList()
-        _uiState.update { it.copy(openPlaylistId = playlistId, playlistEntries = emptyList()) }
+        _uiState.update {
+            it.copy(
+                openPlaylistId = playlistId, playlistEntries = emptyList(),
+                playlistEntriesLoading = true, playlistEntriesError = false
+            )
+        }
         playlistEntriesJob?.cancel()
         playlistEntriesJob = viewModelScope.launch {
             playlistRepository.getPlaylistEntries(playlistId)
-                .catch { e -> _uiState.update { it.copy(error = e.message) } }
+                .catch { _uiState.update { it.copy(playlistEntriesLoading = false, playlistEntriesError = true) } }
                 .collect { entries ->
                     storedPlaylistEntries = entries
-                    _uiState.update { it.copy(playlistEntries = entries) }
+                    _uiState.update {
+                        it.copy(playlistEntries = entries, playlistEntriesLoading = false, playlistEntriesError = false)
+                    }
                 }
         }
     }
@@ -414,7 +426,143 @@ class HomeViewModel @Inject constructor(
         playlistEntriesJob?.cancel()
         playlistEntriesJob = null
         storedPlaylistEntries = emptyList()
-        _uiState.update { it.copy(openPlaylistId = null, playlistEntries = emptyList()) }
+        closePlaylistPicker()
+        _uiState.update {
+            it.copy(
+                openPlaylistId = null, playlistEntries = emptyList(),
+                playlistEntriesLoading = false, playlistEntriesError = false
+            )
+        }
+    }
+
+    fun openPlaylistPicker() {
+        val state = _uiState.value
+        val playlist = state.playlists.firstOrNull { it.id == state.openPlaylistId } ?: return
+        if (!state.hasPermission || state.playlistPicker != null || state.playlistEntriesLoading ||
+            state.playlistEntriesError
+        ) return
+        _uiState.update { it.copy(playlistPicker = PlaylistVideoPickerState(playlist.id, playlist.name)) }
+        loadPickerVideos()
+    }
+
+    fun loadPickerVideos() {
+        val state = _uiState.value
+        if (state.playlistPicker == null || !state.hasPermission) return
+        pickerVideosJob?.cancel()
+        updatePicker { copy(loading = true, hasError = false) }
+        pickerVideosJob = viewModelScope.launch {
+            videoRepository.getAllVideos()
+                .catch { updatePicker { copy(loading = false, hasError = true) } }
+                .collect { sorted ->
+                    val library = PlaylistPickerLibrary(sorted.distinctBy { it.path })
+                    updatePicker { copy(library = library, loading = false, hasError = false) }
+                }
+        }
+    }
+
+    fun retryPlaylistPickerLists() {
+        val state = _uiState.value
+        if (state.playlistEntriesError) state.openPlaylistId?.let(::onPlaylistClicked)
+        loadPickerVideos()
+        loadFolders()
+    }
+
+    fun closePlaylistPicker() {
+        if (_uiState.value.playlistPicker?.busy == true) return
+        pickerVideosJob?.cancel()
+        pickerVideosJob = null
+        _uiState.update { it.copy(playlistPicker = null) }
+    }
+
+    fun onPlaylistPickerBack() {
+        val picker = _uiState.value.playlistPicker ?: return
+        if (picker.busy) return
+        if (!picker.showFolders || picker.folder == null) closePlaylistPicker()
+        else updatePicker { copy(folder = null, query = "") }
+    }
+
+    fun setPlaylistPickerFolders(showFolders: Boolean) = editPicker {
+        if (this.showFolders == showFolders) this else copy(showFolders = showFolders, query = "")
+    }
+
+    fun searchPlaylistPicker(query: String) = editPicker { copy(query = query) }
+
+    fun openPlaylistPickerFolder(folder: FolderItem) =
+        editPicker { copy(folder = folder, query = "") }
+
+    fun togglePlaylistPickerVideo(path: String) = editPicker { togglePaths(listOf(path)) }
+
+    fun selectPlaylistPickerFolder(path: String) =
+        editPicker { togglePaths(videosInFolder(path).map { it.path }) }
+
+    fun selectAllPlaylistPickerItems() {
+        val folders = _uiState.value.folders
+        editPicker { togglePaths(visiblePaths(folders)) }
+    }
+
+    fun dismissPlaylistPickerConfirmation() = updatePicker { copy(confirmation = null) }
+
+    fun ignorePlaylistDuplicates() = updatePicker {
+        val duplicates = confirmation as? PlaylistPickerConfirmation.Duplicates ?: return@updatePicker this
+        copy(selectedPaths = selectedPaths.filterNot { it in duplicates.paths }, confirmation = null)
+    }
+
+    fun addPlaylistPickerVideos(keepDuplicates: Boolean = false) {
+        val confirmation = _uiState.value.playlistPicker?.confirmation
+        val approved = if (keepDuplicates) {
+            (confirmation as? PlaylistPickerConfirmation.Duplicates)?.paths ?: return
+        } else emptySet()
+        writePlaylistPicker { playlistRepository.addPickedVideos(playlistId, selectedPaths, approved) }
+    }
+
+    fun removePlaylistPickerVideos(removeAll: Boolean? = null) {
+        val state = _uiState.value
+        val picker = state.playlistPicker ?: return
+        if (!playlistSelectionCanRemove(picker.selectedPaths, state.playlistEntries)) return
+        if (removeAll != null && picker.confirmation != PlaylistPickerConfirmation.RepeatedEntries) return
+        writePlaylistPicker { playlistRepository.removePickedVideos(playlistId, selectedPaths, removeAll) }
+    }
+
+    private fun writePlaylistPicker(write: suspend PlaylistVideoPickerState.() -> PlaylistPickWriteResult) {
+        val state = _uiState.value
+        val picker = state.playlistPicker ?: return
+        if (picker.busy || picker.selectedPaths.isEmpty() || picker.loading || picker.hasError ||
+            !state.hasPermission || state.openPlaylistId != picker.playlistId
+        ) return
+
+        updatePicker { copy(busy = true, confirmation = null) }
+        viewModelScope.launch {
+            val result = libraryOperationOrNull { picker.write() }
+            updatePicker { copy(busy = false) }
+            when (result) {
+                PlaylistPickWriteResult.Saved -> {
+                    closePlaylistPicker()
+                    libraryResults.send(R.string.library_result_success)
+                }
+                is PlaylistPickWriteResult.Duplicates -> updatePicker {
+                    copy(confirmation = PlaylistPickerConfirmation.Duplicates(result.paths))
+                }
+                PlaylistPickWriteResult.RepeatedEntries -> updatePicker {
+                    copy(confirmation = PlaylistPickerConfirmation.RepeatedEntries)
+                }
+                else -> libraryResults.send(
+                    when (result) {
+                        PlaylistPickWriteResult.MissingPlaylist -> R.string.library_result_playlist_missing
+                        PlaylistPickWriteResult.MissingMedia -> R.string.playlist_picker_missing_media
+                        PlaylistPickWriteResult.MissingEntries -> R.string.library_result_order_changed
+                        else -> R.string.library_result_failure
+                    }
+                )
+            }
+        }
+    }
+
+    private inline fun updatePicker(change: PlaylistVideoPickerState.() -> PlaylistVideoPickerState) {
+        _uiState.update { state -> state.copy(playlistPicker = state.playlistPicker?.change()) }
+    }
+
+    private inline fun editPicker(crossinline change: PlaylistVideoPickerState.() -> PlaylistVideoPickerState) {
+        updatePicker { if (busy || confirmation != null) this else change() }
     }
 
     /** Menu video "Tambah ke Playlist" → tampilkan dialog pemilih. */

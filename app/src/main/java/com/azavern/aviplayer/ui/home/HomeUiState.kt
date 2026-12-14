@@ -44,6 +44,9 @@ data class HomeUiState(
     val openPlaylistId: Long? = null,
     /** Entri playlist yang sedang dibuka, sesuai urutan tampil. */
     val playlistEntries: List<PlaylistEntry> = emptyList(),
+    val playlistEntriesLoading: Boolean = false,
+    val playlistEntriesError: Boolean = false,
+    val playlistPicker: PlaylistVideoPickerState? = null,
     /** Video yang menunggu dipilihkan playlist (dialog pemilih). */
     val pendingPlaylistVideo: VideoItem? = null,
     /** Urutan daftar video yang sedang berlaku (sorting global). */

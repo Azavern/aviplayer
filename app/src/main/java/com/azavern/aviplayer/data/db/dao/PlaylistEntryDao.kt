@@ -23,6 +23,9 @@ interface PlaylistEntryDao {
     @Query("SELECT * FROM playlist_entries WHERE playlistId = :playlistId ORDER BY orderIndex, id")
     fun getByPlaylist(playlistId: Long): Flow<List<PlaylistEntryEntity>>
 
+    @Query("SELECT * FROM playlist_entries WHERE playlistId = :playlistId ORDER BY orderIndex, id")
+    suspend fun getByPlaylistOnce(playlistId: Long): List<PlaylistEntryEntity>
+
     /** Semua entri semua playlist — untuk ringkasan PlaylistInfo. */
     @Query("SELECT * FROM playlist_entries ORDER BY orderIndex ASC")
     fun getAll(): Flow<List<PlaylistEntryEntity>>

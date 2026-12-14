@@ -3,12 +3,14 @@ package com.azavern.aviplayer.ui.home.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,8 +20,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,7 +50,6 @@ import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
 import com.azavern.aviplayer.R
 import com.azavern.aviplayer.ui.theme.withInter
-import com.azavern.aviplayer.ui.theme.withManrope
 import com.azavern.aviplayer.ui.theme.withTabularNumbers
 import com.azavern.aviplayer.data.model.PlaylistEntry
 import com.azavern.aviplayer.data.model.PlaylistInfo
@@ -63,6 +66,10 @@ fun PlaylistDetailScreen(
     playlist: PlaylistInfo,
     entries: List<PlaylistEntry>,
     onBack: () -> Unit,
+    isLoading: Boolean,
+    hasError: Boolean,
+    onRetry: () -> Unit,
+    onAddVideos: () -> Unit,
     onPlayAll: () -> Unit,
     onEntryClick: (PlaylistEntry) -> Unit,
     onRemoveEntry: (PlaylistEntry) -> Unit,
@@ -88,39 +95,55 @@ fun PlaylistDetailScreen(
                     contentDescription = stringResource(R.string.player_action_back)
                 )
             }
-            Text(
-                text = playlist.name,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            Button(
-                onClick = onPlayAll,
-                enabled = entries.isNotEmpty()
-            ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null)
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.playlist_play_all),
-                    modifier = Modifier.padding(start = 4.dp)
+                    text = playlist.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
+                if (!isLoading && !hasError) {
+                    Text(
+                        text = stringResource(R.string.playlist_video_count, entries.size),
+                        style = MaterialTheme.typography.bodySmall.withTabularNumbers()
+                    )
+                }
+            }
+            if (!isLoading && !hasError && entries.isNotEmpty()) {
+                IconButton(onClick = onPlayAll) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.playlist_play_all))
+                }
+                IconButton(onClick = onAddVideos) {
+                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.playlist_detail_add_videos))
+                }
             }
         }
-        Text(
-            text = stringResource(R.string.playlist_drag_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-        )
 
-        if (entries.isEmpty()) {
-            Text(
-                text = stringResource(R.string.playlist_empty_detail),
-                style = MaterialTheme.typography.bodyMedium.withManrope(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(16.dp)
-            )
+        if (isLoading || hasError || entries.isEmpty()) {
+            Box(
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = bottomContentPadding),
+                contentAlignment = Alignment.Center
+            ) {
+                when {
+                    isLoading -> CircularProgressIndicator()
+                    hasError -> Button(onClick = onRetry) {
+                        Text(stringResource(R.string.playlist_detail_retry))
+                    }
+                    else -> Button(
+                        onClick = onAddVideos,
+                        modifier = Modifier.heightIn(min = 52.dp)
+                    ) {
+                        Text(stringResource(R.string.playlist_detail_add_videos))
+                    }
+                }
+            }
         } else {
+            Text(
+                text = stringResource(R.string.playlist_drag_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            )
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),

@@ -270,7 +270,7 @@ Beranda tampil **portrait** (⚠PT-22). Latar layar = Background.
 | Folder | "Folder" | `Folder` terisi | `Folder` outline |
 | Daftar Putar | "Daftar Putar" (⚠PT-01) | `PlaylistPlay` terisi (auto-mirrored) | `PlaylistPlay` outline (auto-mirrored) |
 
-- Navbar berbentuk pill melayang dengan jarak dari tepi layar dan area gestur sistem. Permukaan sedikit tembus pandang dengan garis tepi tipis menjaga kontras di atas daftar.
+- Navbar berbentuk pill melayang dengan jarak dari tepi layar dan area gestur sistem. Permukaan sedikit tembus pandang dengan garis tepi tipis menjaga kontras di atas daftar. Permukaan ini menjadi pengganti blur latar agar tampilan konsisten pada rentang Android yang didukung.
 - Hanya tab aktif menampilkan label. Indikator lembut bergerak bersama perubahan lebar tab aktif, dan semua tab memiliki nama untuk pembaca layar.
 - Ketuk tab atau geser horizontal untuk berpindah halaman. Posisi gulir Video, Folder, dan Daftar Putar disimpan terpisah. Geser antarhalaman dinonaktifkan saat mencari dengan keyboard terbuka, di dalam folder, atau dalam mode pilih.
 - Mini-player tampil sebagai permukaan terpisah dengan celah di atas navbar. Keduanya turun setelah konten bergulir vertikal dan naik lagi setelah gulir berhenti. Tombol kembali ke atas ikut turun sampai margin bawah, lalu kembali ke atas bilah. Ketiganya menyingkir saat keyboard tampil. Item terakhir punya ruang agar tetap dapat ditekan.
@@ -364,10 +364,15 @@ Daftar vertikal kartu: Surface, radius LG 20dp, bayangan MD, padding 20dp, jarak
 ### 6.2 Detail playlist
 - Detail dibuka di tab Daftar Putar. Navbar disembunyikan dan geser horizontal antar-tab dinonaktifkan.
 - Geser ke kanan untuk menggeser dan memudarkan detail sambil menampakkan daftar playlist. Tarikan pendek atau batal mengembalikan detail. Tombol kembali di header dan tombol Kembali sistem juga kembali ke daftar playlist.
-- **Bilah atas**: tombol kembali, nama playlist (H3), tombol edit nama.
-- **Daftar entri** datar dengan **handle seret** untuk mengubah urutan.
-- **Bawah**: tombol **Play All** (utama: isian aksen) dan **Shuffle** (sekunder: Surface + bayangan SM) (⚠PT-24).
-- Bentuk aksi hapus entri/playlist belum ditentukan (⚠PT-20).
+- Playlist kosong menampilkan aksi utama **Tambah Video** di tengah. Jika berisi, header menampilkan nama, jumlah video, dan ikon Putar Semua serta Tambah Video dengan label aksesibilitas. Daftar entri bisa diputar, diurutkan lewat tekan lama dan seret, atau dikeluarkan dari playlist.
+
+### 6.3 Pemilih video untuk playlist
+- Layar khusus menampilkan nama playlist dan tab Video dan Folder. Aksi **Tambah ke Playlist** dan **Hapus dari playlist** berada di bar melayang. Mini-player dan navbar utama disembunyikan selama memilih.
+- Pencarian, urutan video, jumlah terpilih, dan pilih/lepas semua tersedia di luar bar aksi. Pilihan bertahan saat mengganti tab, mencari, dan keluar-masuk folder. Ketuk folder untuk membukanya atau tekan lama untuk memilih seluruh isinya. Angka terpilih menunjukkan pilihan sebagian atau penuh.
+- Badge pada baris video menunjukkan jumlah kemunculan di playlist. Pilih semua hanya berlaku pada hasil yang terlihat. Tambahan masuk ke akhir playlist menurut urutan memilih. Saat memilih massal dari daftar folder, urutannya mengikuti urutan folder pada layar dan urutan video aktif di dalam setiap folder.
+- Tambah tetap bisa dipakai untuk video yang sudah ada. Abaikan duplikat melepas duplikat dari pilihan sehingga sisanya dapat ditambahkan lewat aksi berikutnya. Bila semuanya duplikat, pemilih tetap terbuka dengan pilihan kosong.
+- Hapus aktif hanya bila semua pilihan ada di playlist. Untuk entri berulang, Hapus satu mengeluarkan kemunculan pertama dalam urutan playlist dari setiap video terpilih. Hapus semua mengeluarkan semua kemunculannya. File video tetap tersimpan.
+- Batal kembali ke detail playlist. Tambah atau hapus yang berhasil kembali ke detail setelah transaksi selesai. Kegagalan menampilkan hasil dan mempertahankan pilihan.
 
 ---
 
@@ -613,8 +618,10 @@ Kontrol yang dipakai di editor:
 
 | Keadaan | Tampilan |
 |---|---|
-| Berisi | Daftar entri + handle seret; Play All & Shuffle aktif |
-| Kosong | Penjelasan bahwa playlist belum berisi video; Play All & Shuffle **nonaktif** (redup + tetap terbaca) |
+| Memuat | Indikator memuat di tengah |
+| Berisi | Daftar entri yang bisa diseret; ikon Putar Semua dan Tambah Video |
+| Kosong | Tombol Tambah Video di tengah |
+| Gagal dimuat | Aksi coba lagi di tengah |
 
 ### 10.3 Player
 
@@ -656,6 +663,8 @@ Kontrol yang dipakai di editor:
 | PT-29 | Radius thumbnail 8dp (blueprint) tidak ada di skala referensi (6/10/14/20/24) | Pakai **8dp** (nilai blueprint eksplisit) |
 | PT-30 | PRD/blueprint: ripple pada semua yang dapat diketuk; Motion.md: tekan = skala 0,97 + bayangan inset | Dipakai **keduanya** pada permukaan Soft UI (Terang); hanya ripple pada konten datar dan player. Konfirmasi bila terasa berlebihan |
 | PT-31 | Lingkup Soft UI: referensi mengajarkan efek pada card, tombol, input; PRD meminta overlay transparan di player, blueprint meminta daftar video padat; jarak grid 8dp (blueprint) terlalu rapat untuk bayangan MD | Soft UI **tidak** dipakai di player dan daftar video (datar); kartu grid memakai bayangan **SM**; jarak 8dp dipertahankan |
+| PT-20 | Dialog dan aksi playlist belum dirinci di dokumen lama | Menu video tetap membuka pilihan playlist tujuan. Detail membuka pemilih Video/Folder dan konfirmasi kemunculan sesuai §6.3. |
+| PT-24 | Blueprint mencantumkan Shuffle, sementara PRD menetapkan Putar Semua | Detail mengikuti brief redesign dengan ikon Putar Semua dan Tambah Video. |
 | PT-32 | Referensi memakai Text Muted `#858CAD` untuk placeholder/metadata dan beberapa warna semantik untuk teks; kontrasnya 1,7–2,8:1 (§2.3), padahal referensi sendiri (§10) mensyaratkan AA | Metadata dan placeholder memakai **Text Secondary**; warna semantik hanya sebagai isian/ikon dengan label teks |
 | PT-33 | Motion.md memuat hover, scroll reveal, stagger, transisi halaman, tooltip, accordion, scroll progress, sticky header | **Tidak diadopsi** (§2.9): tidak ada padanan di layar sentuh atau tidak ada di PRD/blueprint |
 
@@ -677,11 +686,9 @@ Kontrol yang dipakai di editor:
 - **PT-17** — Lama tampil label mode orientasi sesaat; petunjuk "Rotasi HP terkunci" opsional di blueprint dan tidak ada di PRD.
 - **PT-18** — PRD FR-GST-03 menyebut langkah seek "dapat diatur" (10 detik) dan blueprint menyebut sensitivitas seek "bisa dikustomisasi", tetapi Kustomisasi hanya punya 4 tab tanpa editor untuk keduanya.
 - **PT-19** — Daftar aplikasi asal yang dikenali (selain contoh WhatsApp) dan sumber ikon lencananya.
-- **PT-20** — Bentuk dialog "Ganti Nama", "Tambah ke Playlist", serta pemicu visual hapus entri/hapus playlist/ganti nama playlist.
 - **PT-21** — Ikon dan posisi pintu masuk ke layar Kustomisasi di Beranda.
 - **PT-22** — Orientasi Beranda dan Kustomisasi: PRD tidak menyebutnya; blueprint mengunci keduanya portrait. Diikuti blueprint (tidak bertentangan dengan keputusan terkunci, yang melarang kunci landscape pada player).
 - **PT-23** — Tampilan "end screen" akhir playlist (blueprint: "end screen atau kembali ke Beranda").
-- **PT-24** — Tombol **Shuffle** ada di blueprint tetapi tidak di PRD; dicantumkan karena tidak bertentangan, perlu konfirmasi; perilaku visualnya belum ditetapkan.
 - **PT-34** — Gradien tombol utama: referensi memakai Primary Gradient `#8172FF → #5946EF`; aturan turunan gradien dan tone "Light/Soft/Dark" untuk aksen kustom belum ada. Sampai diputuskan, tombol utama memakai isian aksen solid. Ujung terang gradien (`#8172FF`) di bawah 4,5:1 dengan teks putih.
 - **PT-35** — Pemetaan elemen → skala tipografi (§2.7) adalah usulan; juga keluarga huruf judul player.
 - **PT-36** — Durasi gerak elemen yang tidak disebut sumber: fade kontrol, perpindahan tab, lama tampil indikator gestur dan penanda ketuk dua kali (angka §2.9 adalah usulan dari token referensi).
