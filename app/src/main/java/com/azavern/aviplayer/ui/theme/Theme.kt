@@ -12,12 +12,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.azavern.aviplayer.data.model.ThemeConfig
 import com.azavern.aviplayer.data.model.ThemeMode
 
-/**
- * Tema utama aplikasi (Blueprint Bagian 7): memilih skema dari
- * [ThemeConfig] — mode SYSTEM/LIGHT/DARK/AMOLED, aksen kustom lewat
- * [buildDynamicColorScheme], atau dynamic color sistem (API 31+)
- * bila pengguna mengaktifkannya.
- */
+/** Skema tema untuk seluruh layar: palet kustom, Material You, atau mode bawaan AviPlayer. */
 @Composable
 fun AppTheme(
     themeConfig: ThemeConfig = ThemeConfig.Default,
@@ -31,18 +26,21 @@ fun AppTheme(
     }
 
     val context = LocalContext.current
-    val colorScheme = if (themeConfig.useSystemAccent && Build.VERSION.SDK_INT >= 31) {
-        if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    } else {
-        val scheme = buildDynamicColorScheme(Color(themeConfig.accentColor), isDark)
-        if (themeConfig.themeMode == ThemeMode.AMOLED) {
-            scheme.copy(
-                background = Color.Black,
-                surface = Color.Black,
-                outlineVariant = AmoledOutline
-            )
-        } else {
-            scheme
+    val useAmoled = themeConfig.themeMode == ThemeMode.AMOLED
+    val custom = themeConfig.activePalette
+    val colorScheme = when {
+        custom != null -> customColorScheme(custom)
+        themeConfig.useSystemAccent && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            val system = if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            if (useAmoled) AmoledColorScheme.withThemeAccent(system.primary) else system
+        }
+        else -> {
+            val base = when {
+                useAmoled -> AmoledColorScheme
+                isDark -> DarkColorScheme
+                else -> LightColorScheme
+            }
+            themeConfig.accentColor?.let { base.withThemeAccent(Color(it)) } ?: base
         }
     }
 

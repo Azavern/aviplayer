@@ -13,6 +13,7 @@ import com.azavern.aviplayer.data.model.AudioConfig
 import com.azavern.aviplayer.data.model.AudioLevel
 import com.azavern.aviplayer.data.model.ThemeConfig
 import com.azavern.aviplayer.data.model.ThemeMode
+import com.azavern.aviplayer.data.model.ThemePalette
 import com.azavern.aviplayer.utils.Constants
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -35,31 +36,48 @@ class PreferenceDataSource @Inject constructor(
 
     // ---- Tema (Milestone 4) ----
 
-    /** Nama enum ThemeMode: "SYSTEM" | "LIGHT" | "DARK" | "AMOLED". */
-    fun getThemeMode(): Flow<String> = dataStore.data.map { prefs ->
-        prefs[KEY_THEME_MODE] ?: ThemeMode.SYSTEM.name
+    fun getThemeConfig(): Flow<ThemeConfig> = dataStore.data.map { prefs ->
+        val accent = prefs[KEY_CUSTOM_ACCENT]
+        val background = prefs[KEY_CUSTOM_BACKGROUND]
+        val surface = prefs[KEY_CUSTOM_SURFACE]
+        val palette = if (accent != null && background != null && surface != null) {
+            ThemePalette(opaque(accent), opaque(background), opaque(surface))
+        } else null
+        val custom = prefs[KEY_USE_CUSTOM_PALETTE] == true && palette != null
+        ThemeConfig(
+            themeMode = ThemeMode.entries.firstOrNull { it.name == prefs[KEY_THEME_MODE] }
+                ?: ThemeMode.SYSTEM,
+            accentColor = prefs[KEY_ACCENT_COLOR]?.let(::opaque),
+            useSystemAccent = !custom && prefs[KEY_USE_SYSTEM_ACCENT] == true,
+            customPalette = palette,
+            useCustomPalette = custom
+        )
     }
 
-    suspend fun setThemeMode(mode: String) {
-        dataStore.edit { it[KEY_THEME_MODE] = mode }
+    suspend fun updateThemeConfig(config: ThemeConfig) {
+        dataStore.edit { prefs ->
+            prefs[KEY_THEME_MODE] = config.themeMode.name
+            val accent = config.accentColor
+            if (accent == null) prefs.remove(KEY_ACCENT_COLOR)
+            else prefs[KEY_ACCENT_COLOR] = opaque(accent)
+
+            val palette = config.customPalette
+            val custom = config.useCustomPalette && palette != null
+            prefs[KEY_USE_SYSTEM_ACCENT] = !custom && config.useSystemAccent
+            prefs[KEY_USE_CUSTOM_PALETTE] = custom
+            if (palette == null) {
+                prefs.remove(KEY_CUSTOM_ACCENT)
+                prefs.remove(KEY_CUSTOM_BACKGROUND)
+                prefs.remove(KEY_CUSTOM_SURFACE)
+            } else {
+                prefs[KEY_CUSTOM_ACCENT] = opaque(palette.accent)
+                prefs[KEY_CUSTOM_BACKGROUND] = opaque(palette.background)
+                prefs[KEY_CUSTOM_SURFACE] = opaque(palette.surface)
+            }
+        }
     }
 
-    /** Warna aksen ARGB; bawaan lavender ThemeConfig.Default. */
-    fun getAccentColor(): Flow<Long> = dataStore.data.map { prefs ->
-        prefs[KEY_ACCENT_COLOR] ?: ThemeConfig.Default.accentColor
-    }
-
-    suspend fun setAccentColor(color: Long) {
-        dataStore.edit { it[KEY_ACCENT_COLOR] = color }
-    }
-
-    fun getUseSystemAccent(): Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[KEY_USE_SYSTEM_ACCENT] ?: false
-    }
-
-    suspend fun setUseSystemAccent(enabled: Boolean) {
-        dataStore.edit { it[KEY_USE_SYSTEM_ACCENT] = enabled }
-    }
+    private fun opaque(argb: Long): Long = 0xFF000000L or (argb and 0xFFFFFFL)
 
     // ---- Judul player (Milestone 7) ----
 
@@ -228,10 +246,14 @@ class PreferenceDataSource @Inject constructor(
 
         // Long keys (warna disimpan sebagai color int)
         val KEY_ACCENT_COLOR = longPreferencesKey(Constants.PREF_ACCENT_COLOR)
+        private val KEY_CUSTOM_ACCENT = longPreferencesKey(Constants.PREF_CUSTOM_ACCENT)
+        private val KEY_CUSTOM_BACKGROUND = longPreferencesKey(Constants.PREF_CUSTOM_BACKGROUND)
+        private val KEY_CUSTOM_SURFACE = longPreferencesKey(Constants.PREF_CUSTOM_SURFACE)
         val KEY_TITLE_COLOR = longPreferencesKey(Constants.PREF_TITLE_COLOR)
 
         // Boolean keys
         val KEY_USE_SYSTEM_ACCENT = booleanPreferencesKey(Constants.PREF_USE_SYSTEM_ACCENT)
+        private val KEY_USE_CUSTOM_PALETTE = booleanPreferencesKey(Constants.PREF_USE_CUSTOM_PALETTE)
         val KEY_TITLE_BOLD = booleanPreferencesKey(Constants.PREF_TITLE_BOLD)
         val KEY_TITLE_MARQUEE = booleanPreferencesKey(Constants.PREF_TITLE_MARQUEE)
         val KEY_SORT_ASCENDING = booleanPreferencesKey(Constants.PREF_SORT_ASCENDING)

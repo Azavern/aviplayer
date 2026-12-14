@@ -12,6 +12,7 @@ import com.azavern.aviplayer.data.model.TitleConfig
 import com.azavern.aviplayer.data.repository.FolderRepository
 import com.azavern.aviplayer.data.repository.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,19 +48,39 @@ class CustomizationViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(CustomizationUiState())
     val uiState: StateFlow<CustomizationUiState> = _uiState.asStateFlow()
+    private val themeEdits = Channel<ThemeConfig>(Channel.CONFLATED)
+    private var pendingTheme: ThemeConfig? = null
+    private var writtenTheme: ThemeConfig? = null
+    private var storedTheme = ThemeConfig.Default
 
     init {
         viewModelScope.launch {
             audio.state.collect { status -> _uiState.update { it.copy(audio = status) } }
         }
         viewModelScope.launch {
+            for (config in themeEdits) {
+                try {
+                    settingsRepository.updateThemeConfig(config)
+                    if (pendingTheme == config) {
+                        writtenTheme = config
+                        if (storedTheme == config) pendingTheme = null
+                    }
+                    _uiState.update { it.copy(themeSaveFailed = false) }
+                } catch (_: IOException) {
+                    _uiState.update { it.copy(themeSaveFailed = true) }
+                }
+            }
+        }
+        viewModelScope.launch {
             settingsRepository.getPlayerUiConfig().collect { config ->
+                storedTheme = config.themeConfig
+                if (pendingTheme == storedTheme && writtenTheme == storedTheme) pendingTheme = null
                 _uiState.update {
                     it.copy(
                         titleConfig = config.titleConfig,
                         controlLayoutConfig = config.controlLayoutConfig,
                         seekConfig = config.seekConfig,
-                        themeConfig = config.themeConfig,
+                        themeConfig = pendingTheme ?: storedTheme,
                         isLoading = false
                     )
                 }
@@ -109,9 +130,18 @@ class CustomizationViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.updateTitleConfig(config) }
     }
 
-    /** Perubahan tema dari editor Tema (Milestone 8). */
-    fun onThemeConfigChanged(config: ThemeConfig) {
-        viewModelScope.launch { settingsRepository.updateThemeConfig(config) }
+    fun onThemeConfigChanged(update: (ThemeConfig) -> ThemeConfig) {
+        val current = _uiState.value.themeConfig
+        val changed = update(current)
+        if (changed == current) return
+        pendingTheme = changed
+        writtenTheme = null
+        _uiState.update { it.copy(themeConfig = changed) }
+        themeEdits.trySend(changed)
+    }
+
+    fun onRetryThemeSave() {
+        pendingTheme?.let { themeEdits.trySend(it) }
     }
 
     /** Perubahan whitelist folder dari editor Folder (Milestone 9). */

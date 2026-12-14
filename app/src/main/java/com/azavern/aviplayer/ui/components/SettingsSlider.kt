@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
@@ -41,7 +42,8 @@ internal fun SettingsSlider(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
-    steps: Int = 0
+    steps: Int = 0,
+    trackBrush: Brush? = null
 ) {
     val colors = MaterialTheme.colorScheme
     val activeColor = remember(colors.primary, colors.onSurface, containerColor, enabled) {
@@ -65,6 +67,10 @@ internal fun SettingsSlider(
         track = { slider ->
             Canvas(Modifier.fillMaxWidth().height(SettingsTrackHeight)) {
                 val corners = CornerRadius(size.height / 2f)
+                if (trackBrush != null) {
+                    drawRoundRect(trackBrush, cornerRadius = corners)
+                    return@Canvas
+                }
                 drawRoundRect(trackColor, cornerRadius = corners)
                 val filledWidth = size.width * slider.coercedValueAsFraction
                 if (filledWidth <= 0f) return@Canvas

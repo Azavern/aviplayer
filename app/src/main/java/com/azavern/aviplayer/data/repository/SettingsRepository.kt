@@ -11,7 +11,6 @@ import com.azavern.aviplayer.data.model.SortField
 import com.azavern.aviplayer.data.model.PlayerUiConfig
 import com.azavern.aviplayer.data.model.SeekConfig
 import com.azavern.aviplayer.data.model.ThemeConfig
-import com.azavern.aviplayer.data.model.ThemeMode
 import com.azavern.aviplayer.data.model.TitleConfig
 import com.azavern.aviplayer.data.source.PreferenceDataSource
 import kotlinx.coroutines.flow.Flow
@@ -43,26 +42,10 @@ class SettingsRepository @Inject constructor(
     suspend fun setAudioPercent(channel: AudioChannel, percent: Int) =
         preferenceDataSource.setAudioPercent(channel, percent)
 
-    /** Konfigurasi tema berjalan, digabung dari tiga key DataStore. */
-    fun getThemeConfig(): Flow<ThemeConfig> = combine(
-        preferenceDataSource.getThemeMode(),
-        preferenceDataSource.getAccentColor(),
-        preferenceDataSource.getUseSystemAccent()
-    ) { modeName, accentColor, useSystemAccent ->
-        ThemeConfig(
-            themeMode = runCatching { ThemeMode.valueOf(modeName) }
-                .getOrDefault(ThemeMode.SYSTEM),
-            accentColor = accentColor,
-            useSystemAccent = useSystemAccent
-        )
-    }
+    fun getThemeConfig(): Flow<ThemeConfig> = preferenceDataSource.getThemeConfig()
 
-    /** Tulis konfigurasi tema baru (dipakai layar Kustomisasi nanti). */
-    suspend fun updateThemeConfig(config: ThemeConfig) {
-        preferenceDataSource.setThemeMode(config.themeMode.name)
-        preferenceDataSource.setAccentColor(config.accentColor)
-        preferenceDataSource.setUseSystemAccent(config.useSystemAccent)
-    }
+    suspend fun updateThemeConfig(config: ThemeConfig) =
+        preferenceDataSource.updateThemeConfig(config)
 
     // ---- Judul & layout kontrol (Milestone 7) ----
 

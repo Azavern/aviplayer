@@ -115,7 +115,9 @@ fun CustomizationScreen(
                     )
                     CustomizationTab.THEME -> ThemeEditor(
                         themeConfig = uiState.themeConfig,
-                        onThemeConfigChanged = viewModel::onThemeConfigChanged
+                        onThemeConfigChanged = viewModel::onThemeConfigChanged,
+                        saveFailed = uiState.themeSaveFailed,
+                        onRetrySave = viewModel::onRetryThemeSave
                     )
                     CustomizationTab.WHITELIST -> WhitelistEditor(
                         config = uiState.folderVisibilityConfig,

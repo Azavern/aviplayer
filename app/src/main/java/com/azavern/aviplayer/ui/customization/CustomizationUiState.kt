@@ -18,6 +18,7 @@ data class CustomizationUiState(
     /** Durasi lewati double-tap (maju/mundur terpisah), diedit di tab Tombol. */
     val seekConfig: SeekConfig = SeekConfig.Default,
     val themeConfig: ThemeConfig = ThemeConfig.Default,
+    val themeSaveFailed: Boolean = false,
     /** Konfigurasi whitelist folder (Milestone 9). */
     val folderVisibilityConfig: FolderVisibilityConfig = FolderVisibilityConfig.Default,
     /** Semua folder hasil scan, tanpa filter — untuk editor whitelist. */

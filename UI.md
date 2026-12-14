@@ -40,7 +40,7 @@ Dua dokumen tambahan (Neumorphism.md dan Motion.md) ditulis untuk web (CSS, Tail
 | Karakter permukaan | Soft UI pada tema Terang & Gelap (§0 butir 4); varian datar pada AMOLED |
 | Mode tema bawaan | **Sistem** (mengikuti terang/gelap perangkat) |
 | Mode tersedia | Sistem · Terang · Gelap · AMOLED |
-| Warna aksen bawaan | **Lavender `#6655F5`** (`0xFF6655F5`) di tema Terang; **`#8B7FFF`** (`0xFF8B7FFF`) di tema Gelap/AMOLED (diterangkan agar kontras cukup — Neumorphism.md versi Android §2.1). Keputusan 3 Nov 2026, lihat PT-25 |
+| Warna aksen bawaan | **Lavender `#6655F5`** di Terang dan **biru `#7FB4F5`** di Gelap dan AMOLED |
 | Dynamic color | Bawaan **mati**. Toggle "Gunakan Dynamic Color" hanya muncul pada **Android 12 ke atas**; di Android 10–11 toggle tidak ditampilkan |
 | AMOLED | Seperti tema Gelap, kecuali **latar (`background`) dan permukaan (`surface`) = `#000000`** |
 | Warna judul player bawaan | Putih `#FFFFFF` |
@@ -80,20 +80,20 @@ Perilaku dasar: tema diterapkan instan di seluruh layar; semua warna berasal dar
 
 Warna semantik dipakai sebagai **isian atau ikon yang selalu disertai label teks** dalam Text Primary/Secondary. Tidak dipakai sebagai warna teks pada latar terang (kontrasnya 1,7–2,8:1; §2.3).
 
-**Aksen bawaan & preset swatches** (⚠PT-07): Primary (aksen bawaan sejak 3 Nov 2026, lihat PT-25) `#6655F5` (turunan: Hover `#5745E8`, Active `#4938D4`, Light `#E8E5FF`, Soft `#F0EEFF`, Dark `#39318F`), Blue `#438BFA`, Purple `#8875FA`, Cyan `#55C9D5`, Green `#25B993`, Orange `#F5A443`, Red `#E76B82`. Gradien Primary `#8172FF → #5946EF` (lihat ⚠PT-34).
+**Aksen bawaan Terang** adalah lavender `#6655F5`. Pilihan aksen editor Tema tercantum di bawah ini.
 
-Aksen yang dipilih pengguna menurunkan padanan *Primary Light/Soft/Dark* secara tonal; aturan turunan untuk aksen kustom belum ditetapkan (⚠PT-34).
+Enam preset pada editor Tema adalah `#6655F5`, `#7FB4F5`, `#009688`, `#4CAF50`, `#FFB74D`, dan `#E91E63`. Palet kustom menggunakan tiga warna pilihan untuk aksen, latar, dan permukaan. Warna teks dan tingkat permukaan diturunkan dari palet agar kontrol terbaca.
 
 ### 2.2 Warna: tema Gelap dan AMOLED
 
 | Elemen | Gelap | AMOLED |
 |---|---|---|
-| `background` | `#191B2B` (Background — Neumorphism Android §2.2) | `#000000` |
-| `surface` | `#1C1E30` (Surface) | `#000000` |
-| Tingkat permukaan lain | Surface Light `#262842` (terangkat), Surface Dark `#12131F` (inset), Surface Pressed `#23253E` | Elevasi tonal sangat halus + garis tipis (`outlineVariant` `#1E1E28`, 1dp) agar kartu terbaca |
+| `background` | `#1D1C24` | `#000000` |
+| `surface` | `#262531` | `#000000` |
+| Tingkat permukaan lain | Surface Light `#302F40` (terangkat), Surface Dark `#14131B` (inset), Surface Pressed `#2D2C39` | Elevasi tonal sangat halus + garis tipis (`outlineVariant` `#1E1E28`, 1dp) agar kartu terbaca |
 | Teks | Text Primary `#F1F2FA` / Text Secondary `#B4B9D4` (`onSurface` / `onSurfaceVariant`) | sama |
-| Border / Divider | Border Subtle `#2C2F4D` / Divider `#272A44` | `#1E1E28` |
-| Aksen | Bawaan `#8B7FFF` (Primary tema Gelap) atau pilihan pengguna | sama |
+| Border / Divider | Border Subtle `#3A394A` / Divider `#343341` | `#1E1E28` |
+| Aksen | Bawaan `#7FB4F5` atau pilihan pengguna | Bawaan `#7FB4F5` atau pilihan pengguna |
 
 Tema Gelap memakai bayangan ganda versi gelap (§2.6b). Khusus AMOLED tidak ada bayangan ganda: pemisahan kartu dilakukan dengan garis tipis dan tonal, bukan bayangan (varian datar, Neumorphism Android §3.4).
 
@@ -516,11 +516,11 @@ Kontrol yang dipakai di editor:
 - Di bawah Reset, pilihan **Maju** dan **Mundur** masing-masing punya preset 5, 10, 15, dan 30 detik, serta **Kustom** untuk bilangan bulat 1–180 detik. Lingkaran pilihan menandai satu nilai aktif di tiap arah. Baris pilihan membungkus sesuai lebar layar.
 
 ### 8.3 Tab Tema
-- **Segmented button 4 mode**: Sistem · Terang · Gelap · AMOLED.
-- **Toggle** "Gunakan Dynamic Color" (hanya Android 12 ke atas) (⚠PT-14).
-- **Swatches** aksen preset (**8–10**; kandidat warna di §2.1, ⚠PT-07).
-- Tombol **"Custom"** → pemilih warna dengan input **HEX**.
-- **Pratinjau**: kartu mini yang menunjukkan warna `background`, `surface`, dan `primary`.
+- Mode **Sistem**, **Terang**, **Gelap**, atau **AMOLED** menonaktifkan palet kustom dan menyimpannya untuk dipakai kembali.
+- **Material You** tersedia di Android 12 ke atas dan bawaan aplikasi mati. AMOLED memakai hitam murni pada latar dan permukaan saat memakai aksen Material You.
+- Pilih aksen bawaan atau preset. Aksen lama yang sudah tersimpan tetap berlaku dan tampil di daftar jika di luar preset baru.
+- Palet kustom memakai satu set **Aksen**, **Latar**, dan **Permukaan** untuk semua mode dan mematikan Material You saat diaktifkan. Ketuk contoh warna untuk membuka kotak saturasi dan kecerahan, slider rona, serta input HEX. Perubahan warna valid langsung tampil dan disimpan. Peringatan kontras dapat muncul tanpa menghalangi penyimpanan.
+- **Aksen bawaan** memulihkan aksen mode. **Reset tema** mengembalikan mode Sistem, mematikan Material You, dan menghapus palet kustom setelah konfirmasi.
 
 ### 8.4 Tab Whitelist
 - **Switch** di atas: "**Mode Whitelist Saja**" ON/OFF.
@@ -548,7 +548,7 @@ Kontrol yang dipakai di editor:
 | Strip thumbnail playlist | 2–3 thumbnail, bertumpuk offset tipis | — |
 | Tab navigasi | 3 (Video, Folder, Daftar Putar) | Video |
 | Tema bawaan | Sistem | Sistem |
-| Aksen bawaan | `0xFF6655F5` (Terang) / `0xFF8B7FFF` (Gelap) | `0xFF6655F5` |
+| Aksen bawaan | `#6655F5` (Terang) / `#7FB4F5` (Gelap dan AMOLED) | Mengikuti mode |
 | Dynamic color | opsional, Android 12+ | mati |
 | AMOLED background/surface | `0xFF000000` | — |
 | Ukuran font judul | 10–22 sp, langkah 0,5 | 14 sp |
@@ -633,8 +633,8 @@ Kontrol yang dipakai di editor:
 
 ### 11.1 Keputusan yang perlu Anda ambil (dampak visual besar)
 
-- **PT-25 — Aksen bawaan dan kontras. [SELESAI — diputuskan 3 November 2026: opsi (a)]** Aksen bawaan diganti dari biru Material blueprint `#2196F3` menjadi lavender Primary referensi: `#6655F5` untuk tema Terang dan `#8B7FFF` untuk tema Gelap/AMOLED (varian diterangkan dari Neumorphism.md versi Android §2.1). Dasar keputusan adalah hitungan §2.3: `#2196F3` di atas Background terang hanya 2,63:1 (gagal batas 3:1 untuk ikon folder, indikator tab, dan progres) dan teks putih di atasnya 3,12:1 (gagal 4,5:1 untuk teks tombol kecil), sedangkan `#6655F5` memberi 4,23:1 pada Background dan 5,02:1 dengan teks putih. Biru lama tetap terdokumentasi di §2.3 sebagai pembanding; sebagai pilihan pengguna, peran biru pada swatches diwakili Blue `#438BFA`. Nilai bawaan aksen di blueprint (ThemeConfig & PREF_ACCENT_COLOR) diselaraskan pada revisi yang sama.
-- **PT-26 — Netral tema Gelap. [SELESAI — diputuskan 3 November 2026]** Nilai netral tema Gelap diisi dari Neumorphism.md versi Android (§2.2–§2.3 dokumen itu): background `#191B2B`, surface `#1C1E30`, Surface Light `#262842`, Surface Dark `#12131F`, Surface Pressed `#23253E`, teks `#F1F2FA` / `#B4B9D4`, border `#2C2F4D`, divider `#272A44` — lihat §2.2 dokumen ini. Karakter permukaan Gelap: Soft UI ikut berlaku memakai pasangan bayangan versi gelap (§2.6b), bukan tonal polos. AMOLED tetap varian datar tanpa bayangan (garis `#1E1E28`).
+- **PT-25 — Aksen bawaan dan kontras. [SELESAI — diputuskan 3 November 2026: opsi (a)]** Aksen bawaan diganti dari biru Material blueprint `#2196F3` menjadi lavender Primary referensi: `#6655F5` untuk tema Terang dan `#8B7FFF` untuk tema Gelap/AMOLED (varian diterangkan dari Neumorphism.md versi Android §2.1). Dasar keputusan adalah hitungan §2.3: `#2196F3` di atas Background terang hanya 2,63:1 (gagal batas 3:1 untuk ikon folder, indikator tab, dan progres) dan teks putih di atasnya 3,12:1 (gagal 4,5:1 untuk teks tombol kecil), sedangkan `#6655F5` memberi 4,23:1 pada Background dan 5,02:1 dengan teks putih. Biru lama tetap terdokumentasi di §2.3 sebagai pembanding; sebagai pilihan pengguna, peran biru pada swatches diwakili Blue `#438BFA`. Brief redesign memperbarui aksen bawaan Gelap dan AMOLED menjadi `#7FB4F5`. Aksen pilihan lama tetap terbaca dari preferensi yang sama.
+- **PT-26 — Netral tema Gelap. [SELESAI — diputuskan 3 November 2026]** Nilai netral tema Gelap diisi dari Neumorphism.md versi Android (§2.2–§2.3 dokumen itu): background `#191B2B`, surface `#1C1E30`, Surface Light `#262842`, Surface Dark `#12131F`, Surface Pressed `#23253E`, teks `#F1F2FA` / `#B4B9D4`, border `#2C2F4D`, divider `#272A44` — lihat §2.2 dokumen ini. Brief redesign memperbarui warna bawaan Gelap dan AMOLED. Nilai aktif tercantum di §2.2.
 - **PT-27 — Font. [SELESAI — diputuskan 3 November 2026]** Font **dibundel di dalam aplikasi**: **Manrope** (judul layar, label navigasi, tombol) + **Inter** (isi, metadata, judul player, dan semua bacaan angka dengan `tnum`), keduanya font variabel berlisensi OFL. Aplikasi offline-only sehingga tidak ada unduhan font saat runtime. Pembagian peran menurut kekuatan masing-masing: Inter sebagai font kerja utama (x-height tinggi, terbaca di 12–14 sp, angka tabular untuk durasi/kecepatan/persentase), Manrope untuk karakter judul yang membulat dan selaras Soft UI. Judul player sengaja memakai Inter (nama file di atas video, 10–22 sp, marquee). Yang ditimbang dan ditolak: font sistem (karakter hilang) dan Montserrat (paling lebar, paling lemah di ukuran kecil, karakter branding). Rincian di §2.7.
 
 ### 11.2 Pertentangan antar sumber (diselesaikan)
