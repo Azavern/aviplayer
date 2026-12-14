@@ -11,7 +11,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -24,8 +24,7 @@ import com.azavern.aviplayer.ui.customization.CustomizationTab
 import com.azavern.aviplayer.ui.customization.CustomizationViewModel
 
 /**
- * Root layar Kustomisasi (Milestone 7 + 8 + 9): TabRow empat tab —
- * Judul, Tombol, Tema, dan Folder (whitelist).
+ * Navigasi tab Kustomisasi dengan ruang untuk label pada font sistem besar.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,7 +56,7 @@ fun CustomizationScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            TabRow(selectedTabIndex = uiState.activeTab.ordinal) {
+            SecondaryScrollableTabRow(selectedTabIndex = uiState.activeTab.ordinal) {
                 Tab(
                     selected = uiState.activeTab == CustomizationTab.TITLE,
                     onClick = { viewModel.onTabSelected(CustomizationTab.TITLE) },
@@ -77,6 +76,11 @@ fun CustomizationScreen(
                     selected = uiState.activeTab == CustomizationTab.WHITELIST,
                     onClick = { viewModel.onTabSelected(CustomizationTab.WHITELIST) },
                     text = { Text(stringResource(R.string.customization_tab_whitelist)) }
+                )
+                Tab(
+                    selected = uiState.activeTab == CustomizationTab.AUDIO,
+                    onClick = { viewModel.onTabSelected(CustomizationTab.AUDIO) },
+                    text = { Text(stringResource(R.string.customization_tab_audio)) }
                 )
             }
             if (uiState.isLoading) {
@@ -104,6 +108,14 @@ fun CustomizationScreen(
                         config = uiState.folderVisibilityConfig,
                         allFolders = uiState.allFolders,
                         onConfigChanged = viewModel::onFolderVisibilityChanged
+                    )
+                    CustomizationTab.AUDIO -> AudioEditor(
+                        audio = uiState.audio,
+                        saveFailed = uiState.audioSaveFailed,
+                        onEnabledChange = viewModel::onAudioEnabled,
+                        onVolumeChange = viewModel::onAudioVolumeChanged,
+                        onPreview = viewModel::onPreviewSplash,
+                        onRetry = viewModel::onRetryAudio
                     )
                 }
             }

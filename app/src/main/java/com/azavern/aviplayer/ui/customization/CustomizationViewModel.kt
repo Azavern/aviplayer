@@ -2,6 +2,8 @@ package com.azavern.aviplayer.ui.customization
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.azavern.aviplayer.audio.AppAudioManager
+import com.azavern.aviplayer.data.model.AudioChannel
 import com.azavern.aviplayer.data.model.ControlLayoutConfig
 import com.azavern.aviplayer.data.model.ControlSlot
 import com.azavern.aviplayer.data.model.FolderVisibilityConfig
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.IOException
 import javax.inject.Inject
 
 /**
@@ -26,7 +29,8 @@ import javax.inject.Inject
 @HiltViewModel
 class CustomizationViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
-    private val folderRepository: FolderRepository
+    private val folderRepository: FolderRepository,
+    private val audio: AppAudioManager
 ) : ViewModel() {
 
     /**
@@ -45,6 +49,9 @@ class CustomizationViewModel @Inject constructor(
     val uiState: StateFlow<CustomizationUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            audio.state.collect { status -> _uiState.update { it.copy(audio = status) } }
+        }
         viewModelScope.launch {
             settingsRepository.getPlayerUiConfig().collect { config ->
                 _uiState.update {
@@ -73,6 +80,29 @@ class CustomizationViewModel @Inject constructor(
 
     fun onTabSelected(tab: CustomizationTab) {
         _uiState.update { it.copy(activeTab = tab, selectedSlotA = null) }
+    }
+
+    fun onAudioEnabled(channel: AudioChannel, enabled: Boolean) {
+        saveAudio { settingsRepository.setAudioEnabled(channel, enabled) }
+    }
+
+    fun onAudioVolumeChanged(channel: AudioChannel, percent: Int) {
+        saveAudio { settingsRepository.setAudioPercent(channel, percent) }
+    }
+
+    fun onPreviewSplash() = audio.previewSplash()
+
+    fun onRetryAudio() = audio.retryPlayback()
+
+    private fun saveAudio(write: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                write()
+                _uiState.update { it.copy(audioSaveFailed = false) }
+            } catch (_: IOException) {
+                _uiState.update { it.copy(audioSaveFailed = true) }
+            }
+        }
     }
 
     fun onTitleConfigChanged(config: TitleConfig) {

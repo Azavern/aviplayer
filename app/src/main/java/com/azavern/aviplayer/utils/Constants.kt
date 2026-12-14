@@ -31,6 +31,10 @@ object Constants {
     const val PREF_SEEK_BACKWARD_SECONDS = "pref_seek_backward_seconds"
     const val PREF_SORT_FIELD = "pref_sort_field"
     const val PREF_SORT_ASCENDING = "pref_sort_ascending"
+    const val PREF_SPLASH_SOUND_ENABLED = "pref_splash_sound_enabled"
+    const val PREF_SPLASH_SOUND_PERCENT = "pref_splash_sound_percent"
+    const val PREF_BACKGROUND_SOUND_ENABLED = "pref_background_sound_enabled"
+    const val PREF_BACKGROUND_SOUND_PERCENT = "pref_background_sound_percent"
     const val PREF_ORIENTATION_MODE = "pref_orientation_mode"
 
     // ---- Nilai bawaan & perilaku (Blueprint Bagian 7 dan 9) ----

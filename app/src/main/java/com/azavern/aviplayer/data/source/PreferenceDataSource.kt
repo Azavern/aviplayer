@@ -8,6 +8,9 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.azavern.aviplayer.data.model.AudioChannel
+import com.azavern.aviplayer.data.model.AudioConfig
+import com.azavern.aviplayer.data.model.AudioLevel
 import com.azavern.aviplayer.data.model.ThemeConfig
 import com.azavern.aviplayer.data.model.ThemeMode
 import com.azavern.aviplayer.utils.Constants
@@ -170,7 +173,41 @@ class PreferenceDataSource @Inject constructor(
         dataStore.edit { prefs -> prefs[KEY_CONTROL_LAYOUT_JSON] = update(prefs[KEY_CONTROL_LAYOUT_JSON]) }
     }
 
+    fun getAudioConfig(): Flow<AudioConfig> = dataStore.data.map { prefs ->
+        AudioConfig(
+            splash = AudioLevel(
+                enabled = prefs[KEY_SPLASH_SOUND_ENABLED] ?: true,
+                percent = (prefs[KEY_SPLASH_SOUND_PERCENT] ?: AudioLevel.DEFAULT_PERCENT).coerceIn(0, 100)
+            ),
+            background = AudioLevel(
+                enabled = prefs[KEY_BACKGROUND_SOUND_ENABLED] ?: true,
+                percent = (prefs[KEY_BACKGROUND_SOUND_PERCENT] ?: AudioLevel.DEFAULT_PERCENT).coerceIn(0, 100)
+            )
+        )
+    }
+
+    suspend fun setAudioEnabled(channel: AudioChannel, enabled: Boolean) {
+        val key = when (channel) {
+            AudioChannel.SPLASH -> KEY_SPLASH_SOUND_ENABLED
+            AudioChannel.BACKGROUND -> KEY_BACKGROUND_SOUND_ENABLED
+        }
+        dataStore.edit { it[key] = enabled }
+    }
+
+    suspend fun setAudioPercent(channel: AudioChannel, percent: Int) {
+        val key = when (channel) {
+            AudioChannel.SPLASH -> KEY_SPLASH_SOUND_PERCENT
+            AudioChannel.BACKGROUND -> KEY_BACKGROUND_SOUND_PERCENT
+        }
+        dataStore.edit { it[key] = percent.coerceIn(0, 100) }
+    }
+
     companion object {
+        private val KEY_SPLASH_SOUND_ENABLED = booleanPreferencesKey(Constants.PREF_SPLASH_SOUND_ENABLED)
+        private val KEY_SPLASH_SOUND_PERCENT = intPreferencesKey(Constants.PREF_SPLASH_SOUND_PERCENT)
+        private val KEY_BACKGROUND_SOUND_ENABLED = booleanPreferencesKey(Constants.PREF_BACKGROUND_SOUND_ENABLED)
+        private val KEY_BACKGROUND_SOUND_PERCENT = intPreferencesKey(Constants.PREF_BACKGROUND_SOUND_PERCENT)
+
         // String keys
         val KEY_THEME_MODE = stringPreferencesKey(Constants.PREF_THEME_MODE)
         val KEY_CONTROL_LAYOUT_JSON = stringPreferencesKey(Constants.PREF_CONTROL_LAYOUT_JSON)

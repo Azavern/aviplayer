@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.content.ContextCompat
+import com.azavern.aviplayer.audio.AppAudioManager
 import com.azavern.aviplayer.data.repository.VideoRepository
 import com.azavern.aviplayer.ui.home.HomeActivity
 import com.azavern.aviplayer.ui.splash.components.SplashScreen
@@ -32,12 +33,16 @@ class SplashActivity : ComponentActivity() {
     @Inject
     lateinit var videoRepository: VideoRepository
 
+    @Inject
+    lateinit var audio: AppAudioManager
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             SplashScreen(
                 onFinished = { goHome() },
+                onFirstFrame = audio::onFirstSplashFrame,
                 onPreload = {
                     if (isReadPermissionGranted()) {
                         videoRepository.preloadAllVideos()

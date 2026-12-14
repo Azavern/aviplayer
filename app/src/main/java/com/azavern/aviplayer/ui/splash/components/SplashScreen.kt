@@ -53,6 +53,7 @@ private const val SPLASH_DISPLAY_MS = 3000f
 @Composable
 fun SplashScreen(
     onFinished: () -> Unit,
+    onFirstFrame: () -> Unit,
     onPreload: (suspend () -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -85,7 +86,10 @@ fun SplashScreen(
         var startNanos = -1L
         while (true) {
             val now = withFrameNanos { it }
-            if (startNanos < 0L) startNanos = now
+            if (startNanos < 0L) {
+                startNanos = now
+                onFirstFrame()
+            }
             val elapsedMs = (now - startNanos) / 1_000_000f
             // RP3: waktu animasi dipetakan dari waktu tampil —
             // 3000 ms nyata memutar 4600 ms timeline (≈1,53×).

@@ -1,5 +1,7 @@
 package com.azavern.aviplayer.data.repository
 
+import com.azavern.aviplayer.data.model.AudioChannel
+import com.azavern.aviplayer.data.model.AudioConfig
 import com.azavern.aviplayer.data.model.ControlLayoutConfig
 import com.azavern.aviplayer.data.model.FolderFilterMode
 import com.azavern.aviplayer.data.model.FolderVisibilityConfig
@@ -31,6 +33,14 @@ import javax.inject.Inject
 class SettingsRepository @Inject constructor(
     private val preferenceDataSource: PreferenceDataSource
 ) {
+
+    fun getAudioConfig(): Flow<AudioConfig> = preferenceDataSource.getAudioConfig()
+
+    suspend fun setAudioEnabled(channel: AudioChannel, enabled: Boolean) =
+        preferenceDataSource.setAudioEnabled(channel, enabled)
+
+    suspend fun setAudioPercent(channel: AudioChannel, percent: Int) =
+        preferenceDataSource.setAudioPercent(channel, percent)
 
     /** Konfigurasi tema berjalan, digabung dari tiga key DataStore. */
     fun getThemeConfig(): Flow<ThemeConfig> = combine(

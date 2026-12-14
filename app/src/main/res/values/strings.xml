@@ -171,4 +171,16 @@
     <string name="home_delete_title">Hapus file ini?</string>
     <string name="home_delete_message">\"%1$s\" akan dihapus permanen dari perangkat. Video ini juga akan dikeluarkan dari semua playlist dan riwayat tontonan.</string>
     <string name="home_mini_player_close">Tutup bar video terakhir</string>
+    <string name="customization_tab_audio">Audio</string>
+    <string name="audio_splash_title">Suara splash</string>
+    <string name="audio_background_title">Musik latar</string>
+    <string name="audio_volume">Volume %1$s</string>
+    <string name="audio_percent">%1$d%%</string>
+    <string name="audio_preview">Tes suara splash</string>
+    <string name="audio_preview_playing">Suara sedang diputar</string>
+    <string name="audio_preview_unavailable">Suara belum bisa diputar. Coba lagi setelah audio lain selesai.</string>
+    <string name="audio_read_failed">Pengaturan audio gagal dimuat.</string>
+    <string name="audio_save_failed">Pengaturan audio gagal disimpan. Coba ubah lagi.</string>
+    <string name="audio_playback_failed">Audio aplikasi gagal diputar.</string>
+    <string name="audio_retry">Coba lagi</string>
 </resources>

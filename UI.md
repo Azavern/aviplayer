@@ -13,7 +13,7 @@
 5. Tab Folder & Daftar Video dalam Folder
 6. Tab Daftar Putar & Detail Playlist
 7. Layar Player
-8. Layar Kustomisasi (4 Editor)
+8. Layar Kustomisasi (5 Editor)
 9. Tabel Nilai Konkret Proyek
 10. Keadaan Visual per Layar
 11. Catatan & Pertanyaan Terbuka
@@ -492,11 +492,11 @@ Pesan singkat (snackbar) setelah berhasil: "**Frame berhasil disimpan ke Galeri*
 
 ---
 
-## 8. Layar Kustomisasi (4 Editor)
+## 8. Layar Kustomisasi (5 Editor)
 
-Kerangka: **baris tab dengan 4 tab**: **Judul · Tombol · Tema · Whitelist**. Layar tampil portrait (⚠PT-22). Setiap perubahan **langsung tersimpan dan langsung terlihat** di pratinjau. Permukaan memakai Soft UI (Terang) / tonal (Gelap, AMOLED): panel = Surface radius XL 24dp, input dan trek = inset, tombol = SM + efek tekan.
+Kerangka: **baris tab bergulir** dengan **Judul · Tombol · Tema · Whitelist · Audio**. Layar tampil portrait (⚠PT-22). Setiap perubahan **langsung tersimpan dan langsung terlihat** di pratinjau. Permukaan memakai Soft UI (Terang) / tonal (Gelap, AMOLED): panel = Surface radius XL 24dp, input dan trek = inset, tombol = SM + efek tekan.
 
-Kontrol yang dipakai di empat editor:
+Kontrol yang dipakai di editor:
 
 | Kontrol | Spesifikasi visual |
 |---|---|
@@ -534,6 +534,11 @@ Kontrol yang dipakai di empat editor:
 - Mode **OFF**: daftar tampak abu-abu (nonaktif) tetapi tetap terlihat, dengan penanda selain warna redup.
 - Mode **ON**: hanya folder tercentang yang tampil di tab Folder.
 - Teks info: "**Folder yang dicentang akan tampil di halaman Folder**".
+
+### 8.5 Tab Audio
+- Kartu Suara splash dan Musik latar memiliki sakelar serta slider volume aplikasi 0–100%. Bawaan masing-masing aktif pada 50%. Nilai tersimpan per kanal.
+- Slider Audio memakai pegangan lingkaran polos dan trek ramping. Tombol Tes suara splash memutar suara dengan pengaturan yang sedang aktif. Pada peluncuran biasa, suara mengikuti splash Canvas, termasuk alur lewati splash.
+- Musik latar masuk dengan crossfade, berlangsung di luar player, dan berhenti saat aplikasi masuk background, layar mati, atau fokus audio diambil. Musik bercampur kembali ke awalnya sebelum bagian hening di ujung trek untuk melanjutkan putaran.
 
 ---
 
@@ -625,7 +630,7 @@ Kontrol yang dipakai di empat editor:
 | Keadaan | Tampilan |
 |---|---|
 | Memuat | Shimmer ringan pada tab aktif |
-| Berisi | Tab 4 editor + pratinjau |
+| Berisi | Lima tab editor. Pratinjau tersedia di tab yang membutuhkannya. |
 | Whitelist tanpa folder | Teks kosong di dalam daftar |
 
 ---
