@@ -1,36 +1,28 @@
 package com.azavern.aviplayer.ui.customization.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -39,15 +31,12 @@ import com.azavern.aviplayer.audio.AppAudioState
 import com.azavern.aviplayer.audio.SplashPreview
 import com.azavern.aviplayer.data.model.AudioChannel
 import com.azavern.aviplayer.data.model.AudioLevel
+import com.azavern.aviplayer.ui.components.SettingsSlider
 import com.azavern.aviplayer.ui.theme.withTabularNumbers
 import kotlin.math.roundToInt
 
 private val AudioSpacing = 16.dp
 private val AudioTouchHeight = 48.dp
-private val AudioThumbSize = 18.dp
-private val AudioTrackHeight = 3.dp
-private const val TRACK_ALPHA = 0.28f
-private const val DISABLED_ALPHA = 0.38f
 
 @Composable
 fun AudioEditor(
@@ -107,7 +96,6 @@ fun AudioEditor(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AudioLevelCard(
     title: String,
@@ -116,7 +104,8 @@ private fun AudioLevelCard(
     onVolumeChange: (Int) -> Unit,
     actions: @Composable () -> Unit = {}
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    val cardColors = CardDefaults.cardColors()
+    Card(modifier = Modifier.fillMaxWidth(), colors = cardColors) {
         Column(modifier = Modifier.padding(AudioSpacing)) {
             Row(
                 modifier = Modifier.fillMaxWidth().heightIn(min = AudioTouchHeight)
@@ -132,27 +121,13 @@ private fun AudioLevelCard(
                 stringResource(R.string.audio_percent, level.percent),
                 style = MaterialTheme.typography.bodyMedium.withTabularNumbers()
             )
-            val colors = MaterialTheme.colorScheme
-            val active = if (level.enabled) colors.primary else colors.onSurface.copy(alpha = DISABLED_ALPHA)
-            Slider(
+            SettingsSlider(
+                label = volumeLabel,
                 value = level.percent.toFloat(),
                 onValueChange = { onVolumeChange(it.roundToInt()) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = AudioTouchHeight)
-                    .semantics { contentDescription = volumeLabel },
+                containerColor = cardColors.containerColor,
                 enabled = level.enabled,
-                valueRange = 0f..100f,
-                thumb = {
-                    Box(Modifier.size(AudioThumbSize).background(active, CircleShape))
-                },
-                track = { slider ->
-                    Box(
-                        modifier = Modifier.fillMaxWidth().height(AudioTrackHeight)
-                            .clip(CircleShape)
-                            .background(colors.onSurface.copy(alpha = TRACK_ALPHA))
-                    ) {
-                        Box(Modifier.fillMaxWidth(slider.value / 100f).height(AudioTrackHeight).background(active))
-                    }
-                }
+                valueRange = 0f..100f
             )
             actions()
         }

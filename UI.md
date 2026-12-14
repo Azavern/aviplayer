@@ -433,6 +433,9 @@ Mengikuti PRD (FR-CST-02) dan nilai bawaan model konfigurasi:
 - Petunjuk kecil opsional saat rotasi perangkat terkunci pada mode Otomatis: "Rotasi HP terkunci — ketuk tombol rotasi" (opsional di blueprint; ⚠PT-17).
 - Logika matriks orientasi ada di Blueprint-Workflow.md (§A7).
 
+### 7.4a Panel titik tiga
+Menu **Pengaturan pemutaran** tetap menempel pada titik tiga kanan atas. Panel berisi **Volume**, **Kecerahan**, lalu empat **Mode pemutaran** dengan urutan Ulang Semua, Ulang Satu Video, Acak Semua, dan Sekali Putar, Lalu Tutup. Mode aktif ditandai garis tepi dan status pilihan untuk pembaca layar. Panel bisa digulir jika ruang vertikal terbatas.
+
 ### 7.5 Seek bar kustom
 - **Bukan** slider M3 bawaan; dibuat kustom agar warna dapat diatur penuh. Datar (tanpa bayangan) karena berada di atas video.
 - *Track* latar: warna sekunder redup. *Track* progres: **warna aksen** tema. *Thumb* dapat diseret.
@@ -490,7 +493,7 @@ Kontrol yang dipakai di editor:
 
 | Kontrol | Spesifikasi visual |
 |---|---|
-| Slider | Trek inset (Surface Dark), bagian terisi aksen, thumb terangkat; nilai terbaca di samping |
+| Slider pengaturan | Trek utuh 3 dp dan pegangan lingkaran polos 18 dp. Panel player, ukuran judul, dan Audio berbagi gaya ini. Aksen dipakai saat kontrasnya memadai, dengan warna teks tema sebagai fallback tampilan. |
 | Segmented button | Radius MD; segmen terpilih = isian aksen lembut + ikon centang (bukan hanya bayangan) |
 | Switch | Trek 48×28dp, knob 20dp putih; mati = Surface Dark, hidup = aksen; geser 150–200ms; area sentuh 48dp |
 | Swatches | Lingkaran 40dp, area sentuh 48dp; terpilih = cincin + ikon centang |

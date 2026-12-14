@@ -20,7 +20,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
@@ -36,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.azavern.aviplayer.R
+import com.azavern.aviplayer.ui.components.SettingsSlider
 import com.azavern.aviplayer.ui.theme.withTabularNumbers
 import com.azavern.aviplayer.data.model.PlaybackMode
 import com.azavern.aviplayer.data.model.TitleConfig
@@ -76,13 +76,14 @@ fun TitleStyleEditor(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // Ukuran font
+        val fontSizeLabel = stringResource(R.string.title_editor_font_size)
         Column {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = stringResource(R.string.title_editor_font_size),
+                    text = fontSizeLabel,
                     style = MaterialTheme.typography.titleSmall
                 )
                 Text(
@@ -90,9 +91,11 @@ fun TitleStyleEditor(
                     style = MaterialTheme.typography.bodyMedium.withTabularNumbers()
                 )
             }
-            Slider(
+            SettingsSlider(
+                label = fontSizeLabel,
                 value = titleConfig.fontSizeSp,
                 onValueChange = { onTitleConfigChanged(titleConfig.copy(fontSizeSp = it)) },
+                containerColor = MaterialTheme.colorScheme.background,
                 valueRange = 10f..22f,
                 steps = 23
             )

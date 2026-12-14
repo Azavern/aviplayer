@@ -6,8 +6,6 @@ import android.os.BatteryManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,14 +19,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.RepeatOne
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -199,90 +191,16 @@ fun TitleDisplay(
                     )
                 }
             }
-            DropdownMenu(
+            PlayerSettingsMenu(
                 expanded = modeMenuOpen && !lockedOnly,
-                onDismissRequest = { modeMenuOpen = false }
-            ) {
-                // Panel cepat (referensi Veo 2026-11-08): slider
-                // volume & kecerahan supaya bisa diatur tanpa
-                // gesture, lalu mode pemutaran sebagai bar
-                // segmentasi 4 ikon. Panel tetap terbuka selama
-                // diatur; tutup dengan mengetuk di luar panel.
-                Column(
-                    modifier = Modifier
-                        .width(256.dp)
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.player_menu_volume),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Slider(
-                        value = volumeLevel.coerceIn(0f, 1f),
-                        onValueChange = onVolumeChange,
-                        valueRange = 0f..1f
-                    )
-                    Text(
-                        text = stringResource(R.string.player_menu_brightness),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                    Slider(
-                        value = brightnessLevel.coerceIn(0f, 1f),
-                        onValueChange = onBrightnessChange,
-                        valueRange = 0f..1f
-                    )
-                    Text(
-                        text = stringResource(R.string.player_menu_playback_mode),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(50))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        // Urutan simbol dari referensi Veo: Loop All,
-                        // Single Loop, Shuffle, Single Play.
-                        PLAYBACK_MODE_MENU_ORDER.forEach { mode ->
-                            val selected = mode == playbackMode
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(50))
-                                    .background(
-                                        if (selected) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            Color.Transparent
-                                        }
-                                    )
-                                    .clickable { onPlaybackModeSelected(mode) }
-                                    .padding(vertical = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = playbackModeIcon(mode),
-                                    contentDescription = stringResource(
-                                        playbackModeLabelRes(mode)
-                                    ),
-                                    tint = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+                onDismiss = { modeMenuOpen = false },
+                volume = volumeLevel,
+                onVolumeChange = onVolumeChange,
+                brightness = brightnessLevel,
+                onBrightnessChange = onBrightnessChange,
+                playbackMode = playbackMode,
+                onPlaybackModeSelected = onPlaybackModeSelected
+            )
         }
         // Kotak baterai + jam: tetap, paling pojok kanan atas.
         if (lockedOnly) {
@@ -297,30 +215,6 @@ fun TitleDisplay(
         }
     }
 }
-
-/** Label menu untuk tiap mode putar. */
-private fun playbackModeLabelRes(mode: PlaybackMode): Int = when (mode) {
-    PlaybackMode.LOOP_ALL -> R.string.playback_mode_loop_all
-    PlaybackMode.SHUFFLE -> R.string.playback_mode_shuffle
-    PlaybackMode.SINGLE_LOOP -> R.string.playback_mode_single_loop
-    PlaybackMode.SINGLE_PLAY -> R.string.playback_mode_single_play
-}
-
-/** Ikon bar segmentasi untuk tiap mode putar. */
-private fun playbackModeIcon(mode: PlaybackMode) = when (mode) {
-    PlaybackMode.LOOP_ALL -> Icons.Rounded.Repeat
-    PlaybackMode.SINGLE_LOOP -> Icons.Rounded.RepeatOne
-    PlaybackMode.SHUFFLE -> Icons.Rounded.Shuffle
-    PlaybackMode.SINGLE_PLAY -> Icons.Rounded.SkipNext
-}
-
-/** Urutan ikon mode di panel titik tiga, persis referensi Veo 2026-11-08. */
-private val PLAYBACK_MODE_MENU_ORDER = listOf(
-    PlaybackMode.LOOP_ALL,
-    PlaybackMode.SINGLE_LOOP,
-    PlaybackMode.SHUFFLE,
-    PlaybackMode.SINGLE_PLAY
-)
 
 /**
  * Kotak baterai + jam dinding untuk pojok kanan atas player

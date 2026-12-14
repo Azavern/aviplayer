@@ -96,7 +96,7 @@
     <string name="player_action_unmute">Bunyikan</string>
     <string name="player_action_lock">Kunci kontrol</string>
     <string name="player_action_unlock">Buka kunci kontrol</string>
-    <string name="player_action_playback_mode">Mode putar</string>
+    <string name="player_action_playback_mode">Pengaturan pemutaran</string>
     <string name="player_menu_volume">Volume</string>
     <string name="player_hold_speed_locked">Terkunci</string>
     <string name="player_menu_brightness">Kecerahan</string>
