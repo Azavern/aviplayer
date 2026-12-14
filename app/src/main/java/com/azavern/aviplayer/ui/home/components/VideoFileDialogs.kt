@@ -1,12 +1,18 @@
 package com.azavern.aviplayer.ui.home.components
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.LocalTextStyle
@@ -17,8 +23,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.azavern.aviplayer.R
 import com.azavern.aviplayer.ui.theme.withInter
@@ -29,6 +40,13 @@ import com.azavern.aviplayer.utils.TimeUtils
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private val FileInfoMaxBodyHeight = 420.dp
+private val FileInfoColumnGap = 12.dp
+private val FileInfoRowPadding = 8.dp
+private const val FileInfoLabelWeight = 0.38f
+private const val FileInfoValueWeight = 0.62f
+private const val FileInfoMinTextContrast = 4.5f
 
 /**
  * Dialog-dialog aksi file dari menu titik-tiga video (permintaan
@@ -87,52 +105,102 @@ fun FileInfoDialog(
     video: VideoItem,
     onDismiss: () -> Unit
 ) {
+    val unavailable = stringResource(R.string.home_info_unavailable)
     val extension = video.fileName.substringAfterLast('.', "")
     val resolutionLabel = FileUtils.getResolutionLabel(video.width, video.height)
-    val resolution = when {
-        video.width > 0 && video.height > 0 ->
-            "${video.width} × ${video.height}" +
-                if (resolutionLabel.isNotEmpty()) " ($resolutionLabel)" else ""
-        resolutionLabel.isNotEmpty() -> resolutionLabel
-        else -> "-"
+    val resolution = if (resolutionLabel.isNotEmpty()) {
+        "${video.width} × ${video.height} ($resolutionLabel)"
+    } else unavailable
+    // DATE_ADDED MediaStore bernilai 0 saat tanggal tidak tersedia.
+    val addedDate = remember(video.dateAdded, unavailable) {
+        if (video.dateAdded > 0L) {
+            SimpleDateFormat("d MMMM yyyy, HH:mm", Locale.forLanguageTag("id-ID"))
+                .format(Date(video.dateAdded * 1000L))
+        } else unavailable
     }
-    // DATE_ADDED MediaStore dalam detik sejak epoch.
-    val addedDate = remember(video.dateAdded) {
-        SimpleDateFormat("d MMMM yyyy, HH:mm", Locale.forLanguageTag("id-ID"))
-            .format(Date(video.dateAdded * 1000L))
+    val fields = buildList {
+        add(stringResource(R.string.home_info_name) to video.fileName.ifBlank { unavailable })
+        add(stringResource(R.string.home_info_location) to video.folderPath.ifBlank { unavailable })
+        add(stringResource(R.string.home_info_size) to FileUtils.getFileSizeReadable(video.sizeBytes))
+        add(stringResource(R.string.home_info_duration) to TimeUtils.msToDurationReadable(video.durationMs))
+        add(stringResource(R.string.home_info_resolution) to resolution)
+        if (extension.isNotEmpty()) {
+            add(stringResource(R.string.home_info_format) to extension.uppercase())
+        }
+        add(stringResource(R.string.home_info_added) to addedDate)
+    }
+    val containerColor = AlertDialogDefaults.containerColor
+    val colors = MaterialTheme.colorScheme
+    val labelColor = remember(colors.primary, containerColor, colors.onSurface) {
+        readableFileInfoAccent(colors.primary, containerColor, colors.onSurface)
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.home_info_title), style = LocalTextStyle.current.withInter()) },
+        containerColor = containerColor,
+        title = {
+            Text(stringResource(R.string.home_info_title), style = LocalTextStyle.current.withInter())
+        },
         text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                InfoField(stringResource(R.string.home_info_name), video.fileName)
-                InfoField(stringResource(R.string.home_info_location), video.folderPath)
-                InfoField(
-                    stringResource(R.string.home_info_size),
-                    FileUtils.getFileSizeReadable(video.sizeBytes)
-                )
-                InfoField(
-                    stringResource(R.string.home_info_duration),
-                    TimeUtils.msToDurationReadable(video.durationMs)
-                )
-                InfoField(stringResource(R.string.home_info_resolution), resolution)
-                if (extension.isNotEmpty()) {
-                    InfoField(
-                        stringResource(R.string.home_info_format),
-                        extension.uppercase()
-                    )
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .heightIn(max = FileInfoMaxBodyHeight)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                fields.forEachIndexed { index, (label, value) ->
+                    if (index > 0) HorizontalDivider(color = colors.outlineVariant)
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .semantics(mergeDescendants = true) {}
+                            .padding(vertical = FileInfoRowPadding),
+                        horizontalArrangement = Arrangement.spacedBy(FileInfoColumnGap),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Text(
+                            text = label,
+                            color = labelColor,
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.weight(FileInfoLabelWeight)
+                        )
+                        Text(
+                            text = value,
+                            color = colors.onSurface,
+                            style = MaterialTheme.typography.bodyMedium.withTabularNumbers(),
+                            modifier = Modifier.weight(FileInfoValueWeight)
+                        )
+                    }
                 }
-                InfoField(stringResource(R.string.home_info_added), addedDate)
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.home_info_close))
+                Text(stringResource(R.string.home_info_close), color = labelColor)
             }
         }
     )
+}
+
+private fun readableFileInfoAccent(accent: Color, background: Color, readableText: Color): Color {
+    val accentOnBackground = accent.compositeOver(background)
+    val backgroundLuminance = background.luminance()
+
+    fun meetsContrast(color: Color): Boolean {
+        val luminance = color.luminance()
+        val ratio = (maxOf(luminance, backgroundLuminance) + 0.05f) /
+            (minOf(luminance, backgroundLuminance) + 0.05f)
+        return ratio >= FileInfoMinTextContrast
+    }
+
+    if (meetsContrast(accentOnBackground)) return accent
+    var low = 0f
+    var high = 1f
+    // Keep the theme accent as close as possible while meeting text contrast on this dialog.
+    repeat(8) {
+        val fraction = (low + high) / 2f
+        val candidate = readableText.copy(alpha = fraction).compositeOver(accentOnBackground)
+        if (meetsContrast(candidate)) high = fraction else low = fraction
+    }
+    return readableText.copy(alpha = high).compositeOver(accentOnBackground)
 }
 
 @Composable

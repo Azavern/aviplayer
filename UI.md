@@ -308,7 +308,9 @@ Daftar vertikal; satu item per baris; item **datar** (tanpa bayangan), jarak ant
 | Interaksi | Ketuk item → putar; tekan lama atau ketuk `⋮` → menu; **ripple** saat ditekan |
 
 ### 4.2 Menu `⋮` per item
-Butir menu: **Ganti Nama**, **Properti**, **Tambah ke Playlist**, **Hapus dari Daftar**. Menu: Surface, radius MD 14dp, bayangan LG, gerak §2.9. Bentuk dialog/panel tiap butir belum ditentukan sumber (⚠PT-20).
+Butir menu: **Ganti Nama**, **Properti**, **Tambah ke Playlist**, **Hapus dari Daftar**. Menu: Surface, radius MD 14dp, bayangan LG, gerak §2.9. Bentuk dialog beberapa butir masih terbuka (⚠PT-20).
+
+**Informasi File** tampil sebagai dialog tengah. Label berada di kolom kiri dan nilai di kanan. Nama file dan lokasi tampil utuh dengan pembungkusan baris. Isi tabel dapat digulir dalam tinggi terbatas, sementara tombol **Tutup** tetap di luar guliran. Resolusi, lokasi, dan tanggal yang tidak tersedia ditandai di tabel.
 
 ### 4.3 Placeholder shimmer
 Beberapa baris shimmer yang meniru item (thumbnail 16:9 + dua baris teks). Warna shimmer Terang: `#E0E3F2` → `#F2F3FA` → `#E0E3F2`, radius 12dp, 1500ms; padanan tonal pada Gelap/AMOLED.
@@ -675,7 +677,7 @@ Kontrol yang dipakai di editor:
 - **PT-17** — Lama tampil label mode orientasi sesaat; petunjuk "Rotasi HP terkunci" opsional di blueprint dan tidak ada di PRD.
 - **PT-18** — PRD FR-GST-03 menyebut langkah seek "dapat diatur" (10 detik) dan blueprint menyebut sensitivitas seek "bisa dikustomisasi", tetapi Kustomisasi hanya punya 4 tab tanpa editor untuk keduanya.
 - **PT-19** — Daftar aplikasi asal yang dikenali (selain contoh WhatsApp) dan sumber ikon lencananya.
-- **PT-20** — Bentuk dialog "Ganti Nama", "Properti", "Tambah ke Playlist", serta pemicu visual hapus entri/hapus playlist/ganti nama playlist.
+- **PT-20** — Bentuk dialog "Ganti Nama", "Tambah ke Playlist", serta pemicu visual hapus entri/hapus playlist/ganti nama playlist.
 - **PT-21** — Ikon dan posisi pintu masuk ke layar Kustomisasi di Beranda.
 - **PT-22** — Orientasi Beranda dan Kustomisasi: PRD tidak menyebutnya; blueprint mengunci keduanya portrait. Diikuti blueprint (tidak bertentangan dengan keputusan terkunci, yang melarang kunci landscape pada player).
 - **PT-23** — Tampilan "end screen" akhir playlist (blueprint: "end screen atau kembali ke Beranda").
