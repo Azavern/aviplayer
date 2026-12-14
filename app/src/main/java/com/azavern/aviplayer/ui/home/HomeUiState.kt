@@ -1,6 +1,7 @@
 package com.azavern.aviplayer.ui.home
 
 import android.content.IntentSender
+import com.azavern.aviplayer.data.model.FolderGridLayout
 import com.azavern.aviplayer.data.model.FolderItem
 import com.azavern.aviplayer.data.model.PlaylistEntry
 import com.azavern.aviplayer.data.model.PlaylistInfo
@@ -24,6 +25,9 @@ data class HomeUiState(
     val isFolderGridLoading: Boolean = true,
     val isFolderGridRefreshing: Boolean = false,
     val folderGridHasError: Boolean = false,
+    val folderGridLayout: FolderGridLayout = FolderGridLayout.Default,
+    val folderGridLayoutBusy: Boolean = true,
+    val folderGridLayoutSaveFailed: Boolean = false,
     val hasPermission: Boolean = false,
     val error: String? = null,
     val themeConfig: ThemeConfig = ThemeConfig.Default,

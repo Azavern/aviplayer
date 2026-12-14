@@ -1,6 +1,7 @@
 package com.azavern.aviplayer.ui.home.components
 
 import android.app.Activity
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -58,6 +59,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -91,6 +93,13 @@ fun HomeScreen(
     onNavigateToCustomization: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    LaunchedEffect(uiState.folderGridLayoutSaveFailed) {
+        if (uiState.folderGridLayoutSaveFailed) {
+            Toast.makeText(context, R.string.home_folder_view_save_failed, Toast.LENGTH_SHORT).show()
+            viewModel.onFolderGridLayoutSaveFailureShown()
+        }
+    }
 
     LaunchedEffect(uiState.navigation) {
         val navigation = uiState.navigation
@@ -278,6 +287,9 @@ fun HomeScreen(
                                     folders = uiState.folders,
                                     isLoading = uiState.isFolderGridLoading,
                                     hasError = uiState.folderGridHasError,
+                                    layout = uiState.folderGridLayout,
+                                    canChangeLayout = !uiState.folderGridLayoutBusy,
+                                    onLayoutSelected = viewModel::onFolderGridLayoutSelected,
                                     onFolderClick = {
                                         if (folder == null && pageActive) viewModel.onFolderClicked(it)
                                     },
@@ -286,7 +298,7 @@ fun HomeScreen(
                                         HomeBarStyle.contentReserve(
                                             HomeBarStyle.minimumBarsHeight(if (showMini) 2 else 1)
                                         ),
-                                    userScrollEnabled = folder == null
+                                    interactive = folder == null && pageActive
                                 )
                             }
                         }

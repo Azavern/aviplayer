@@ -25,6 +25,7 @@ object Constants {
     const val PREF_TITLE_MARQUEE = "pref_title_marquee"
     const val PREF_CONTROL_LAYOUT_JSON = "pref_control_layout_json"
     const val PREF_FOLDER_FILTER_MODE = "pref_folder_filter_mode"
+    const val PREF_FOLDER_GRID_COLUMNS = "pref_folder_grid_columns"
     const val PREF_WHITELISTED_PATHS = "pref_whitelisted_paths"
     const val PREF_SEEK_STEP_MS = "pref_seek_step_ms"
     const val PREF_SEEK_FORWARD_SECONDS = "pref_seek_forward_seconds"

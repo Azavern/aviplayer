@@ -83,7 +83,6 @@ fun ShimmerFolderItem(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(132.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(color)
     )

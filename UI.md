@@ -321,26 +321,12 @@ Beberapa baris shimmer yang meniru item (thumbnail 16:9 + dua baris teks). Warna
 
 ## 5. Tab Folder & Daftar Video dalam Folder
 
-### 5.1 Grid folder
-**2 kolom**, jarak antar item **8dp**.
+### 5.1 Daftar folder
+Daftar bergulir dalam 1, 2, atau 4 kolom dengan jarak antarkartu 8dp. Ikon Tampilan folder di header membuka pilihan dan menandai mode aktif. Aplikasi menyimpan pilihan. Reset mengembalikan bawaan **4 kolom**.
 
-```
-┌───────────────┐
-│          [app]│  ← lencana ikon aplikasi asal (kanan atas ikon), bila terdeteksi
-│     📁        │  ← ikon folder besar, warna aksen
-│ Nama folder   │  ← tebal, maks 2 baris
-│ 12 video      │  ← warna sekunder
-└───────────────┘
-```
+Setiap kartu menampilkan ikon folder berwarna aksen, nama dalam satu baris dengan elipsis, dan jumlah video. Pada mode 1 kolom, ikon berada di samping nama dan jumlah. Pada mode 2 dan 4 kolom, ikon berada di atas teks.
 
-| Elemen | Spesifikasi |
-|---|---|
-| Kartu | Surface, radius LG 20dp, bayangan SM, padding 16dp |
-| Ikon folder | Besar, warna aksen (`primary`); bukan ikon folder generik OS (⚠PT-39) |
-| Lencana aplikasi asal | Ikon aplikasi kecil di pojok kanan atas ikon folder, **hanya bila** path mengandung nama aplikasi yang dikenali (mis. WhatsApp) (⚠PT-19) |
-| Nama folder | H4 18sp tebal, maks 2 baris |
-| Jumlah video | Format "12 video", Body Small 13sp, Text Secondary |
-| Interaksi | Ketuk kartu → tampilkan video di dalam folder; ripple + efek tekan |
+Ketuk kartu untuk membuka folder. Tekan lama untuk melihat nama lengkap, jumlah video, dan lokasi dalam dialog. Lokasi hanya tampil ketika informasi diminta. Folder bernama sama tetap memakai path masing-masing sebagai kunci daftar.
 
 ### 5.2 Daftar video dalam folder
 Memakai anatomi item §4, dibatasi pada folder yang dipilih. Navbar disembunyikan. Geser ke kanan untuk menggeser dan memudarkan halaman detail sambil menampakkan grid di belakangnya. Tarikan yang pendek atau batal mengembalikan detail. Kontrol tutup pada nama folder dan tombol Kembali juga membuka kembali grid. Saat memilih video, Kembali lebih dulu keluar dari mode pilih.
@@ -552,9 +538,9 @@ Kontrol yang dipakai di editor:
 |---|---|---|
 | Rasio thumbnail | 16:9 | — |
 | Radius thumbnail | 8dp | — |
-| Kolom grid folder | 2 | — |
+| Kolom daftar folder | 1, 2, 4 | 4 |
 | Jarak antar item grid | 8dp | — |
-| Baris nama video / nama folder | maks 2 / maks 2 | — |
+| Baris nama video / nama folder | maks 2 / maks 1 | — |
 | Strip thumbnail playlist | 2–3 thumbnail, bertumpuk offset tipis | — |
 | Tab navigasi | 3 (Video, Folder, Daftar Putar) | Video |
 | Tema bawaan | Sistem | Sistem |

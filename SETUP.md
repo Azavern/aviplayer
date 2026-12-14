@@ -35,6 +35,7 @@ Catatan:
 ## 4. Build & jalankan
 
 - **Build APK debug**: menu **Build → Build App Bundle(s) / APK(s) → Build APK(s)**. Hasilnya di `app/build/outputs/apk/debug/app-debug.apk`.
+- **Build APK profile untuk tes performa**: jalankan tugas Gradle `:app:assembleProfile`. Hasilnya di `app/build/outputs/apk/profile/app-profile.apk`. Varian ini menggunakan application ID dan tanda tangan yang sama dengan debug, sehingga bisa dipasang sebagai pembaruan debug dari laptop yang sama. Profiling lewat shell aktif, dengan minifikasi dan penyusutan resource untuk varian ini.
 - **Jalankan di HP (Redmi Note 11)**:
   1. Di HP: aktifkan **Opsi pengembang** (ketuk Nomor build 7× di Pengaturan → Tentang ponsel), lalu nyalakan **USB debugging**.
   2. Colok USB, izinkan prompt debugging di HP.

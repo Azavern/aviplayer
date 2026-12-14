@@ -3,6 +3,7 @@ package com.azavern.aviplayer.ui.home
 import android.content.IntentSender
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.azavern.aviplayer.data.model.FolderGridLayout
 import com.azavern.aviplayer.data.model.FolderItem
 import com.azavern.aviplayer.data.model.PlaylistEntry
 import com.azavern.aviplayer.data.model.SortConfig
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.IOException
 import javax.inject.Inject
 
 /**
@@ -62,6 +64,14 @@ class HomeViewModel @Inject constructor(
             settingsRepository.getSortConfig().collect { config ->
                 _uiState.update { it.copy(sortConfig = config) }
             }
+        }
+        viewModelScope.launch {
+            val layout = try {
+                settingsRepository.getFolderGridLayout()
+            } catch (_: IOException) {
+                FolderGridLayout.Default
+            }
+            _uiState.update { it.copy(folderGridLayout = layout, folderGridLayoutBusy = false) }
         }
     }
 
@@ -188,6 +198,25 @@ class HomeViewModel @Inject constructor(
             searchQuery = query, videoList = HomeVideoList()
         ) }
         loadVideos()
+    }
+
+    fun onFolderGridLayoutSelected(layout: FolderGridLayout) {
+        if (_uiState.value.folderGridLayoutBusy) return
+        _uiState.update { it.copy(folderGridLayoutBusy = true) }
+        viewModelScope.launch {
+            try {
+                settingsRepository.updateFolderGridLayout(layout)
+                _uiState.update { it.copy(folderGridLayout = layout) }
+            } catch (_: IOException) {
+                _uiState.update { it.copy(folderGridLayoutSaveFailed = true) }
+            } finally {
+                _uiState.update { it.copy(folderGridLayoutBusy = false) }
+            }
+        }
+    }
+
+    fun onFolderGridLayoutSaveFailureShown() {
+        _uiState.update { it.copy(folderGridLayoutSaveFailed = false) }
     }
 
     /** Buka detail di dalam tab Folder. */

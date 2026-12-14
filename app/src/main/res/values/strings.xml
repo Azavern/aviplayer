@@ -130,6 +130,17 @@
     <string name="home_load_folders_error">Folder gagal dimuat</string>
     <string name="home_load_retry_hint">Segarkan untuk mencoba lagi.</string>
     <string name="home_empty_folders">Tidak ada folder video</string>
+    <string name="home_folder_view">Tampilan folder</string>
+    <plurals name="home_folder_columns">
+        <item quantity="one">%1$d kolom</item>
+        <item quantity="other">%1$d kolom</item>
+    </plurals>
+    <plurals name="home_folder_view_reset">
+        <item quantity="one">Reset ke %1$d kolom</item>
+        <item quantity="other">Reset ke %1$d kolom</item>
+    </plurals>
+    <string name="home_folder_view_save_failed">Tampilan folder gagal disimpan. Coba lagi.</string>
+    <string name="home_folder_info">Informasi folder</string>
     <string name="home_empty_playlists">Belum ada playlist</string>
     <string name="home_empty_playlists_hint">Playlist yang kamu buat akan muncul di sini.</string>
     <string name="home_permission_title">Izin akses video diperlukan</string>

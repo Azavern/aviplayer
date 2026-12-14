@@ -15,6 +15,7 @@ import com.azavern.aviplayer.data.model.ThemeConfig
 import com.azavern.aviplayer.data.model.ThemeMode
 import com.azavern.aviplayer.utils.Constants
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
@@ -120,6 +121,15 @@ class PreferenceDataSource @Inject constructor(
 
     suspend fun setWhitelistedPathsJson(json: String) {
         dataStore.edit { it[KEY_WHITELISTED_PATHS] = json }
+    }
+
+    suspend fun getFolderGridColumns(): Int? = dataStore.data.first()[KEY_FOLDER_GRID_COLUMNS]
+
+    suspend fun setFolderGridColumns(columns: Int?) {
+        dataStore.edit { prefs ->
+            if (columns == null) prefs.remove(KEY_FOLDER_GRID_COLUMNS)
+            else prefs[KEY_FOLDER_GRID_COLUMNS] = columns
+        }
     }
 
     // ---- Urutan daftar video / sorting global ----
@@ -229,6 +239,7 @@ class PreferenceDataSource @Inject constructor(
         // Float & Int keys
         val KEY_TITLE_FONT_SIZE = floatPreferencesKey(Constants.PREF_TITLE_FONT_SIZE)
         val KEY_TITLE_MAX_LINES = intPreferencesKey(Constants.PREF_TITLE_MAX_LINES)
+        private val KEY_FOLDER_GRID_COLUMNS = intPreferencesKey(Constants.PREF_FOLDER_GRID_COLUMNS)
         val KEY_SEEK_STEP_MS = intPreferencesKey(Constants.PREF_SEEK_STEP_MS)
         val KEY_SEEK_FORWARD_SECONDS = intPreferencesKey(Constants.PREF_SEEK_FORWARD_SECONDS)
         val KEY_SEEK_BACKWARD_SECONDS = intPreferencesKey(Constants.PREF_SEEK_BACKWARD_SECONDS)

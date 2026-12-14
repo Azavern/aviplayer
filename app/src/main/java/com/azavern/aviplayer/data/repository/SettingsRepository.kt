@@ -4,6 +4,7 @@ import com.azavern.aviplayer.data.model.AudioChannel
 import com.azavern.aviplayer.data.model.AudioConfig
 import com.azavern.aviplayer.data.model.ControlLayoutConfig
 import com.azavern.aviplayer.data.model.FolderFilterMode
+import com.azavern.aviplayer.data.model.FolderGridLayout
 import com.azavern.aviplayer.data.model.FolderVisibilityConfig
 import com.azavern.aviplayer.data.model.SortConfig
 import com.azavern.aviplayer.data.model.SortField
@@ -145,6 +146,13 @@ class SettingsRepository @Inject constructor(
                 ListSerializer(String.serializer()), config.whitelistedPaths.toList()
             )
         )
+    }
+
+    suspend fun getFolderGridLayout(): FolderGridLayout =
+        FolderGridLayout.fromColumns(preferenceDataSource.getFolderGridColumns())
+
+    suspend fun updateFolderGridLayout(layout: FolderGridLayout) {
+        preferenceDataSource.setFolderGridColumns(layout.takeUnless { it == FolderGridLayout.Default }?.columns)
     }
 
     // ---- Urutan daftar video (sorting global) ----
