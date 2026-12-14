@@ -50,15 +50,11 @@ object Constants {
     const val RESUME_END_MARGIN_MS = 3_000L
     const val RESUME_TOLERANCE_MS = 100L
 
-    // ---- Zona mati gesture player (perintah Veo 2026-11-07) ----
-    // Drag/ketuk yang MULAI di dalam zona ini tidak memicu gesture
-    // apa pun (brightness/volume/seek/ketuk): tepi atas supaya tarikan
-    // bar notifikasi HP aman, tepi bawah supaya area seekbar + tombol
-    // netral. Satuan dp dari tepi layar.
+    // Pita tempat drag biasa tidak boleh dimulai saat kontrol tampil.
     // Atas ≈ tinggi bar judul (52) + margin 20.
-    const val GESTURE_TOP_DEAD_ZONE_DP = 72
+    const val GESTURE_TOP_DRAG_GUARD_DP = 72
     // Bawah ≈ gugus seekbar + tombol (122) + margin 2.
-    const val GESTURE_BOTTOM_DEAD_ZONE_DP = 124
+    const val GESTURE_BOTTOM_DRAG_GUARD_DP = 124
 
     // ---- Ambang mulai drag seek horizontal (RP1, perintah Veo 2026-11-13) ----
     // Gesekan horizontal yang SANGAT kecil harus tetap dibaca sebagai

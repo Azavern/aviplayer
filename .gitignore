@@ -19,3 +19,6 @@ keystore.properties
 captures/
 .externalNativeBuild/
 .cxx/
+/docs/
+/dariku/
+/app/release/

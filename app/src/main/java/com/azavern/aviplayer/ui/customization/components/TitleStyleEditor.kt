@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.azavern.aviplayer.R
+import com.azavern.aviplayer.ui.theme.withTabularNumbers
 import com.azavern.aviplayer.data.model.PlaybackMode
 import com.azavern.aviplayer.data.model.TitleConfig
 import com.azavern.aviplayer.ui.player.PlayerUiState
@@ -85,7 +87,7 @@ fun TitleStyleEditor(
                 )
                 Text(
                     text = String.format(Locale.US, "%.1f sp", titleConfig.fontSizeSp),
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodyMedium.withTabularNumbers()
                 )
             }
             Slider(
@@ -108,7 +110,7 @@ fun TitleStyleEditor(
                     FilterChip(
                         selected = titleConfig.maxLines == lines,
                         onClick = { onTitleConfigChanged(titleConfig.copy(maxLines = lines)) },
-                        label = { Text("$lines") }
+                        label = { Text("$lines", style = LocalTextStyle.current.withTabularNumbers()) }
                     )
                 }
             }
@@ -168,6 +170,7 @@ fun TitleStyleEditor(
             ) {
                 OutlinedTextField(
                     value = hexText,
+                    textStyle = LocalTextStyle.current.withTabularNumbers(),
                     onValueChange = { hexText = it.uppercase().filter { c -> c.isDigit() || c in 'A'..'F' }.take(6) },
                     label = { Text(stringResource(R.string.title_editor_hex_hint)) },
                     singleLine = true,
@@ -196,7 +199,17 @@ fun TitleStyleEditor(
                 titleConfig = titleConfig,
                 topRightSlots = emptyList(),
                 uiState = PlayerUiState(),
-                actions = PlayerControlActions({}, {}, {}, {}, {}, {}, {}, {}),
+                actions = PlayerControlActions(
+                    onPlayPause = {},
+                    onPrevious = {},
+                    onNext = {},
+                    onRotate = {},
+                    onScreenRatio = {},
+                    onCapture = {},
+                    onSpeed = {},
+                    onMute = {},
+                    onLock = {}
+                ),
                 onBackClick = {},
                 playbackMode = PlaybackMode.LOOP_ALL,
                 onPlaybackModeSelected = {},

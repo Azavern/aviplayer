@@ -93,7 +93,8 @@ fun CustomizationScreen(
                         onSlotTapped = viewModel::onSlotTapped,
                         onResetLayout = viewModel::onResetControlLayout,
                         seekConfig = uiState.seekConfig,
-                        onSeekConfigChanged = viewModel::onSeekConfigChanged
+                        onSeekForwardChanged = viewModel::onSeekForwardChanged,
+                        onSeekBackwardChanged = viewModel::onSeekBackwardChanged
                     )
                     CustomizationTab.THEME -> ThemeEditor(
                         themeConfig = uiState.themeConfig,

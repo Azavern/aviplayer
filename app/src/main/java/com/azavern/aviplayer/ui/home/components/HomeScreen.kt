@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -36,12 +37,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -52,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.azavern.aviplayer.R
+import com.azavern.aviplayer.ui.theme.withTabularNumbers
 import com.azavern.aviplayer.ui.home.HomeNavigation
 import com.azavern.aviplayer.ui.home.HomeTab
 import com.azavern.aviplayer.ui.home.HomeViewModel
@@ -103,14 +107,19 @@ fun HomeScreen(
     // bisa mengendalikan daftar yang sama (permintaan Veo 2026-11-04:
     // posisi daftar suka nyangkut di bawah saat pencarian).
     val videoListState = rememberLazyListState()
+    val folderGridState = rememberLazyGridState()
+    val activeFolder = uiState.activeFolder
+    val folderVideoListState = key(activeFolder?.path) { rememberLazyListState() }
+    val folderDetailOpen = uiState.activeTab == HomeTab.FOLDER && activeFolder != null
+    val activeListState = if (folderDetailOpen) folderVideoListState else videoListState
     val coroutineScope = rememberCoroutineScope()
-    val showScrollTopButton by remember {
-        derivedStateOf { videoListState.firstVisibleItemIndex > 2 }
+    val showScrollTopButton by remember(activeListState) {
+        derivedStateOf { activeListState.firstVisibleItemIndex > 2 }
     }
 
-    // Tombol kembali sistem keluar dari mode seleksi lebih dulu.
-    BackHandler(enabled = uiState.selectionMode) {
-        viewModel.exitSelectionMode()
+    BackHandler(enabled = uiState.selectionMode || folderDetailOpen) {
+        if (uiState.selectionMode) viewModel.exitSelectionMode()
+        else viewModel.onCloseFolder()
     }
 
     Scaffold(
@@ -123,8 +132,9 @@ fun HomeScreen(
                             stringResource(
                                 R.string.home_selection_title,
                                 uiState.selectedVideoIds.size,
-                                uiState.videos.size
-                            )
+                                uiState.displayedVideos.size
+                            ),
+                            style = LocalTextStyle.current.withTabularNumbers()
                         )
                     },
                     navigationIcon = {
@@ -208,52 +218,63 @@ fun HomeScreen(
             when {
                 !uiState.hasPermission -> PermissionContent(onRequestPermission)
                 else -> when (uiState.activeTab) {
-                    HomeTab.VIDEO -> Column(modifier = Modifier.fillMaxSize()) {
-                        SearchBarComponent(
-                            query = uiState.searchQuery,
-                            onQueryChange = viewModel::onSearchQueryChanged
-                        )
-                        SortBar(
-                            sortConfig = uiState.sortConfig,
-                            onFieldSelected = viewModel::onSortFieldSelected,
-                            onToggleDirection = viewModel::onToggleSortDirection
-                        )
-                        PullToRefreshBox(
-                            isRefreshing = uiState.isRefreshing,
-                            onRefresh = viewModel::refresh,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            VideoListScreen(
-                                videos = uiState.videos,
-                                isLoading = uiState.isLoading,
-                                activeFolder = uiState.activeFolder,
-                                playbackPositions = uiState.playbackPositions,
-                                lastPlayedVideoId = uiState.lastPlayedVideoId,
-                                onVideoClick = viewModel::onVideoClicked,
-                                onPlayClick = viewModel::onPlayMenuClicked,
-                                onLongPress = viewModel::onVideoLongPressed,
-                                onCloseFolder = viewModel::onCloseFolder,
-                                onAddToPlaylistClick = viewModel::onAddToPlaylistRequested,
-                                onSelectClick = viewModel::onSelectVideoRequested,
-                                onRenameClick = viewModel::onRenameVideoRequested,
-                                onInfoClick = viewModel::onFileInfoRequested,
-                                onDeleteClick = viewModel::onDeleteVideoRequested,
-                                selectionMode = uiState.selectionMode,
-                                selectedVideoIds = uiState.selectedVideoIds,
-                                listState = videoListState
-                            )
+                    HomeTab.VIDEO, HomeTab.FOLDER -> {
+                        val videoList = uiState.displayedVideoList
+                        if (videoList == null) {
+                            PullToRefreshBox(
+                                isRefreshing = uiState.isFolderGridRefreshing,
+                                onRefresh = viewModel::refresh,
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                FolderGridScreen(
+                                    folders = uiState.folders,
+                                    isLoading = uiState.isFolderGridLoading,
+                                    hasError = uiState.folderGridHasError,
+                                    onFolderClick = viewModel::onFolderClicked,
+                                    gridState = folderGridState
+                                )
+                            }
+                        } else {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                if (uiState.activeTab == HomeTab.VIDEO) {
+                                    SearchBarComponent(
+                                        query = uiState.searchQuery,
+                                        onQueryChange = viewModel::onSearchQueryChanged
+                                    )
+                                }
+                                SortBar(
+                                    sortConfig = uiState.sortConfig,
+                                    onFieldSelected = viewModel::onSortFieldSelected,
+                                    onToggleDirection = viewModel::onToggleSortDirection
+                                )
+                                PullToRefreshBox(
+                                    isRefreshing = videoList.isRefreshing,
+                                    onRefresh = viewModel::refresh,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    VideoListScreen(
+                                        videos = videoList.videos,
+                                        isLoading = videoList.isLoading,
+                                        hasError = videoList.hasError,
+                                        activeFolder = activeFolder.takeIf { folderDetailOpen },
+                                        playbackPositions = uiState.playbackPositions,
+                                        lastPlayedVideoId = uiState.lastPlayedVideoId,
+                                        onVideoClick = viewModel::onVideoClicked,
+                                        onPlayClick = viewModel::onPlayMenuClicked,
+                                        onLongPress = viewModel::onVideoLongPressed,
+                                        onCloseFolder = viewModel::onCloseFolder,
+                                        onAddToPlaylistClick = viewModel::onAddToPlaylistRequested,
+                                        onSelectClick = viewModel::onSelectVideoRequested,
+                                        onRenameClick = viewModel::onRenameVideoRequested,
+                                        onInfoClick = viewModel::onFileInfoRequested,
+                                        onDeleteClick = viewModel::onDeleteVideoRequested,
+                                        selectionMode = uiState.selectionMode,
+                                        selectedVideoIds = uiState.selectedVideoIds,
+                                        listState = activeListState
+                                    )
+                                }
+                            }
                         }
-                    }
-                    HomeTab.FOLDER -> PullToRefreshBox(
-                        isRefreshing = uiState.isRefreshing,
-                        onRefresh = viewModel::refresh,
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        FolderGridScreen(
-                            folders = uiState.folders,
-                            isLoading = uiState.isLoading,
-                            onFolderClick = viewModel::onFolderClicked
-                        )
                     }
                     HomeTab.PLAYLIST -> {
                         val openPlaylist = uiState.playlists
@@ -286,16 +307,13 @@ fun HomeScreen(
                 }
             }
 
-            // FAB kembali ke atas: hanya di tab Video saat daftar sudah
-            // bergeser jauh dari atas. Box konten sudah dipangkas
-            // innerPadding, jadi FAB otomatis bertengger tepat di atas
-            // bar mini / navigasi bawah.
-            if (uiState.hasPermission && uiState.activeTab == HomeTab.VIDEO &&
+            // FAB mengikuti daftar video yang sedang tampil.
+            if (uiState.hasPermission && uiState.displayedVideoList != null &&
                 !uiState.selectionMode && showScrollTopButton
             ) {
                 SmallFloatingActionButton(
                     onClick = {
-                        coroutineScope.launch { videoListState.animateScrollToItem(0) }
+                        coroutineScope.launch { activeListState.animateScrollToItem(0) }
                     },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -328,6 +346,7 @@ fun HomeScreen(
                 videoTitle = stringResource(
                     R.string.playlist_video_count, uiState.selectedVideoIds.size
                 ),
+                videoTitleIsCount = true,
                 playlists = uiState.playlists,
                 onPick = viewModel::addSelectionToPlaylist,
                 onCreateAndPick = viewModel::createPlaylistAndAddSelection,
@@ -338,7 +357,7 @@ fun HomeScreen(
         // Ringkasan info untuk pilihan banyak file.
         if (uiState.showSelectionInfo) {
             SelectionInfoDialog(
-                videos = uiState.videos.filter { it.id in uiState.selectedVideoIds },
+                videos = uiState.displayedVideos.filter { it.id in uiState.selectedVideoIds },
                 onDismiss = viewModel::onSelectionInfoDismissed
             )
         }
@@ -422,6 +441,7 @@ private fun SelectionActionBar(
             SelectionAction(
                 icon = Icons.Filled.Delete,
                 label = stringResource(R.string.home_selection_delete, selectedCount),
+                hasCount = true,
                 enabled = selectedCount > 0,
                 onClick = onDelete,
                 danger = true
@@ -436,7 +456,8 @@ private fun SelectionAction(
     label: String,
     enabled: Boolean,
     onClick: () -> Unit,
-    danger: Boolean = false
+    danger: Boolean = false,
+    hasCount: Boolean = false
 ) {
     val activeColor = if (danger) {
         MaterialTheme.colorScheme.error
@@ -457,7 +478,9 @@ private fun SelectionAction(
         Icon(icon, contentDescription = null, tint = color)
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.let {
+                if (hasCount) it.withTabularNumbers() else it
+            },
             color = color,
             maxLines = 1
         )

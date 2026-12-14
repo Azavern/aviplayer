@@ -90,10 +90,11 @@ class VideoRepository @Inject constructor(
     }.flowOn(Dispatchers.IO).applySort()
 
     /** Filter dari daftar semua video berdasarkan nama file. */
-    fun searchVideos(query: String): Flow<List<VideoItem>> {
+    fun searchVideos(query: String, forceRefresh: Boolean = false): Flow<List<VideoItem>> {
         val trimmed = query.trim()
-        if (trimmed.isEmpty()) return getAllVideos()
-        return getAllVideos().map { videos ->
+        val videosFlow = if (forceRefresh) refreshAllVideos() else getAllVideos()
+        if (trimmed.isEmpty()) return videosFlow
+        return videosFlow.map { videos ->
             videos.filter {
                 it.name.contains(trimmed, ignoreCase = true) ||
                     it.fileName.contains(trimmed, ignoreCase = true)

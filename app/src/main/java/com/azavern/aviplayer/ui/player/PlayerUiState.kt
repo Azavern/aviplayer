@@ -13,11 +13,10 @@ sealed class CaptureResult {
     data class Error(val message: String) : CaptureResult()
 }
 
-/**
- * State layar Player (Blueprint Bagian 7 & Milestone 1 — versi minimal:
- * field inti pemutaran + orientasi Bagian 10F. Field kustomisasi,
- * gesture, dan capture menyusul pada milestone masing-masing).
- */
+/** Mode pengisian layar yang mempertahankan rasio asli video. */
+enum class ScreenRatioMode { FIT, FILL }
+
+/** State layar Player selama satu sesi. */
 data class PlayerUiState(
     val playerState: PlayerState = PlayerState.Idle,
     val isPlaying: Boolean = false,
@@ -30,6 +29,7 @@ data class PlayerUiState(
     val videoAspectRatio: Float? = null,
     /** Mode orientasi runtime (Bagian 10F), diterapkan Activity sebagai requestedOrientation. */
     val orientationMode: OrientationMode = OrientationMode.AUTO,
+    val screenRatioMode: ScreenRatioMode = ScreenRatioMode.FIT,
     /** Status kunci rotasi HP (dibaca Activity dari Settings.System). */
     val systemAutoRotate: Boolean = true,
     /** Konfigurasi tema berjalan dari SettingsRepository (Milestone 4). */

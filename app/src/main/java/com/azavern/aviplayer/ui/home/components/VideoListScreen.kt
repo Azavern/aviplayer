@@ -29,13 +29,14 @@ import com.azavern.aviplayer.data.model.FolderItem
 import com.azavern.aviplayer.data.model.VideoItem
 
 /**
- * Daftar video tab Video (Blueprint Bagian 7): shimmer saat loading,
- * empty state saat kosong, header folder saat mode folder aktif.
+ * Daftar yang dipakai tab Video dan detail di tab Folder. Detail folder
+ * memakai header untuk kembali ke grid.
  */
 @Composable
 fun VideoListScreen(
     videos: List<VideoItem>,
     isLoading: Boolean,
+    hasError: Boolean,
     activeFolder: FolderItem?,
     playbackPositions: Map<String, Long>,
     lastPlayedVideoId: String?,
@@ -98,13 +99,22 @@ fun VideoListScreen(
                             modifier = Modifier.size(48.dp)
                         )
                         Text(
-                            text = stringResource(R.string.home_empty_videos),
+                            text = stringResource(
+                                if (hasError) R.string.home_load_videos_error
+                                else R.string.home_empty_videos
+                            ),
                             style = MaterialTheme.typography.titleMedium,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(top = 12.dp)
                         )
                         Text(
-                            text = stringResource(R.string.home_empty_videos_hint),
+                            text = stringResource(
+                                when {
+                                    hasError -> R.string.home_load_retry_hint
+                                    activeFolder != null -> R.string.home_empty_folder_videos_hint
+                                    else -> R.string.home_empty_videos_hint
+                                }
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,

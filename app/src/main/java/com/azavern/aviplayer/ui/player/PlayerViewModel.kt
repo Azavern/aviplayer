@@ -479,6 +479,18 @@ class PlayerViewModel @Inject constructor(
         _uiState.update { it.copy(playbackSpeed = clamped) }
     }
 
+    /** Ubah mode permukaan video selama sesi ini. */
+    fun toggleScreenRatio() {
+        _uiState.update { state ->
+            if (state.isLocked) return@update state
+            val mode = when (state.screenRatioMode) {
+                ScreenRatioMode.FIT -> ScreenRatioMode.FILL
+                ScreenRatioMode.FILL -> ScreenRatioMode.FIT
+            }
+            state.copy(screenRatioMode = mode)
+        }
+    }
+
     /** Siklus mode orientasi AUTO → LANDSCAPE → PORTRAIT → AUTO (Bagian 10F). */
     fun cycleOrientationMode() {
         _uiState.update {

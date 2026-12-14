@@ -21,6 +21,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.azavern.aviplayer.R
+import com.azavern.aviplayer.ui.theme.withManrope
+import com.azavern.aviplayer.ui.theme.withTabularNumbers
 import com.azavern.aviplayer.data.model.FolderFilterMode
 import com.azavern.aviplayer.data.model.FolderItem
 import com.azavern.aviplayer.data.model.FolderVisibilityConfig
@@ -78,7 +80,7 @@ fun WhitelistEditor(
         if (allFolders.isEmpty()) {
             Text(
                 text = stringResource(R.string.whitelist_empty),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.withManrope(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(16.dp)
             )
@@ -117,14 +119,14 @@ fun WhitelistEditor(
                         Column(modifier = Modifier.padding(start = 8.dp)) {
                             Text(
                                 text = folder.name,
-                                style = MaterialTheme.typography.bodyLarge,
+                                style = MaterialTheme.typography.bodyLarge.withManrope(),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "${folder.path} · " +
                                     stringResource(R.string.whitelist_video_count, folder.videoCount),
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodySmall.withTabularNumbers(),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis

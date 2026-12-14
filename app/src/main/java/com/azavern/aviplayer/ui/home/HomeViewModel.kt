@@ -45,6 +45,8 @@ class HomeViewModel @Inject constructor(
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     private var videoLoadJob: Job? = null
+    private var folderGridJob: Job? = null
+    private var folderVideoJob: Job? = null
     private var playlistEntriesJob: Job? = null
 
     init {
@@ -65,10 +67,11 @@ class HomeViewModel @Inject constructor(
 
     /** Hasil izin dari HomeActivity; saat diberikan, muat semua data. */
     fun onPermissionResult(granted: Boolean) {
-        _uiState.update { it.copy(hasPermission = granted, isLoading = granted) }
+        _uiState.update { it.copy(hasPermission = granted) }
         if (granted) {
             loadVideos()
             loadFolders()
+            _uiState.value.activeFolder?.let { loadFolderVideos(it) }
             loadPlaylists()
             refreshPlaybackInfo()
         }
@@ -127,87 +130,94 @@ class HomeViewModel @Inject constructor(
     }
 
     /**
-     * Muat daftar video. Biasanya memakai cache RP3 (hasil pemanasan
-     * splash / pemindaian sebelumnya); [forceRefresh] membuang cache
-     * dan memindai ulang — hanya untuk segarkan eksplisit.
+     * Muat daftar Video dengan pencarian aktif. Refresh eksplisit memakai
+     * jalur pemindaian ulang RP3, sedangkan navigasi dan pencarian memakai cache.
      */
-    fun loadVideos(showLoading: Boolean = true, forceRefresh: Boolean = false) {
+    private fun loadVideos(showLoading: Boolean = true, forceRefresh: Boolean = false) {
         videoLoadJob?.cancel()
+        val query = _uiState.value.searchQuery
+        _uiState.update { state ->
+            state.copy(videoList = state.videoList.copy(
+                isLoading = showLoading, isRefreshing = forceRefresh, hasError = false
+            ))
+        }
         videoLoadJob = viewModelScope.launch {
-            if (showLoading) _uiState.update { it.copy(isLoading = true, error = null) }
-            val videosFlow = if (forceRefresh) {
-                videoRepository.refreshAllVideos()
-            } else {
-                videoRepository.getAllVideos()
-            }
-            videosFlow
-                .catch { e ->
-                    _uiState.update {
-                        it.copy(isLoading = false, isRefreshing = false, error = e.message)
+            videoRepository.searchVideos(query, forceRefresh)
+                .catch {
+                    _uiState.update { state ->
+                        state.copy(videoList = state.videoList.copy(
+                            isLoading = false, isRefreshing = false, hasError = true
+                        ))
                     }
                 }
                 .collect { videos ->
-                    _uiState.update {
-                        it.copy(videos = videos, isLoading = false, isRefreshing = false)
-                    }
+                    _uiState.update { it.copy(videoList = HomeVideoList(
+                        videos = videos, isLoading = false
+                    )).retainVisibleSelection() }
                 }
         }
     }
 
-    fun loadFolders() {
-        viewModelScope.launch {
+    private fun loadFolders(refreshing: Boolean = false) {
+        folderGridJob?.cancel()
+        _uiState.update { it.copy(isFolderGridRefreshing = refreshing, folderGridHasError = false) }
+        folderGridJob = viewModelScope.launch {
             folderRepository.getVisibleFolders()
-                .catch { e ->
-                    _uiState.update { it.copy(isRefreshing = false, error = e.message) }
+                .catch {
+                    _uiState.update { it.copy(
+                        isFolderGridLoading = false, isFolderGridRefreshing = false,
+                        folderGridHasError = true
+                    ) }
                 }
                 .collect { folders ->
-                    _uiState.update { it.copy(folders = folders, isRefreshing = false) }
+                    _uiState.update { it.copy(
+                        folders = folders, isFolderGridLoading = false,
+                        isFolderGridRefreshing = false, folderGridHasError = false
+                    ) }
                 }
         }
     }
 
     fun onTabSelected(tab: HomeTab) {
-        exitSelectionMode()
-        _uiState.update { it.copy(activeTab = tab) }
+        _uiState.update { it.withSelectionCleared().copy(activeTab = tab) }
     }
 
-    /** Pencarian menyaring daftar video (tab Video keluar dari mode folder). */
+    /** Pencarian hanya mengubah daftar tab Video. */
     fun onSearchQueryChanged(query: String) {
-        exitSelectionMode()
-        _uiState.update { it.copy(searchQuery = query, activeFolder = null) }
-        videoLoadJob?.cancel()
-        videoLoadJob = viewModelScope.launch {
-            videoRepository.searchVideos(query)
-                .catch { e ->
-                    _uiState.update { it.copy(isRefreshing = false, error = e.message) }
-                }
-                .collect { videos ->
-                    _uiState.update { it.copy(videos = videos, isRefreshing = false) }
-                }
-        }
+        _uiState.update { it.withSelectionCleared().copy(
+            searchQuery = query, videoList = HomeVideoList()
+        ) }
+        loadVideos()
     }
 
-    /** Tap folder → tampilkan video di dalam folder itu pada tab Video. */
+    /** Buka detail di dalam tab Folder. */
     fun onFolderClicked(folder: FolderItem) {
-        exitSelectionMode()
-        _uiState.update { it.copy(activeFolder = folder, activeTab = HomeTab.VIDEO, searchQuery = "") }
+        _uiState.update { it.withSelectionCleared().copy(
+            activeFolder = folder, folderVideoList = HomeVideoList()
+        ) }
         loadFolderVideos(folder)
     }
 
-    private fun loadFolderVideos(folder: FolderItem, showLoading: Boolean = true) {
-        videoLoadJob?.cancel()
-        videoLoadJob = viewModelScope.launch {
-            if (showLoading) _uiState.update { it.copy(isLoading = true) }
+    private fun loadFolderVideos(folder: FolderItem, refreshing: Boolean = false) {
+        folderVideoJob?.cancel()
+        _uiState.update { state ->
+            state.copy(folderVideoList = state.folderVideoList.copy(
+                isRefreshing = refreshing, hasError = false
+            ))
+        }
+        folderVideoJob = viewModelScope.launch {
             videoRepository.getVideosByFolder(folder.path)
-                .catch { e ->
-                    _uiState.update {
-                        it.copy(isLoading = false, isRefreshing = false, error = e.message)
+                .catch {
+                    _uiState.update { state ->
+                        state.copy(folderVideoList = state.folderVideoList.copy(
+                            isLoading = false, isRefreshing = false, hasError = true
+                        ))
                     }
                 }
                 .collect { videos ->
-                    _uiState.update {
-                        it.copy(videos = videos, isLoading = false, isRefreshing = false)
-                    }
+                    _uiState.update { it.copy(folderVideoList = HomeVideoList(
+                        videos = videos, isLoading = false
+                    )).retainVisibleSelection() }
                 }
         }
     }
@@ -247,25 +257,33 @@ class HomeViewModel @Inject constructor(
     fun refresh() {
         val state = _uiState.value
         if (!state.hasPermission || state.isRefreshing) return
-        _uiState.update { it.copy(isRefreshing = true) }
         when (state.activeTab) {
-            HomeTab.VIDEO -> when {
-                state.activeFolder != null ->
-                    loadFolderVideos(state.activeFolder, showLoading = false)
-                state.searchQuery.isNotBlank() -> onSearchQueryChanged(state.searchQuery)
-                // Segarkan eksplisit: buang cache RP3, pindai ulang.
-                else -> loadVideos(showLoading = false, forceRefresh = true)
+            HomeTab.VIDEO -> loadVideos(showLoading = false, forceRefresh = true)
+            HomeTab.FOLDER -> {
+                val folder = state.activeFolder
+                if (folder == null) loadFolders(refreshing = true)
+                else loadFolderVideos(folder, refreshing = true)
             }
-            HomeTab.FOLDER -> loadFolders()
-            HomeTab.PLAYLIST -> loadPlaylists()
+            HomeTab.PLAYLIST -> {
+                _uiState.update { it.copy(isPlaylistRefreshing = true) }
+                loadPlaylists()
+            }
         }
     }
 
-    /** Keluar dari mode folder → kembali ke semua video. */
+    /** Tutup detail dan kembali ke grid di tab Folder. */
     fun onCloseFolder() {
-        exitSelectionMode()
-        _uiState.update { it.copy(activeFolder = null) }
-        loadVideos()
+        folderVideoJob?.cancel()
+        folderVideoJob = null
+        _uiState.update { it.withSelectionCleared().copy(
+            activeFolder = null, folderVideoList = HomeVideoList()
+        ) }
+    }
+
+    private fun reloadAfterMediaWrite() {
+        loadVideos(showLoading = false)
+        loadFolders()
+        _uiState.value.activeFolder?.let { loadFolderVideos(it) }
     }
 
     fun onVideoClicked(video: VideoItem) {
@@ -284,10 +302,8 @@ class HomeViewModel @Inject constructor(
     }
 
     private fun navigateToPlayer(video: VideoItem) {
-        // Antrean = daftar yang sedang tampil (state.videos): dari
-        // Beranda berarti lintas folder; dari mode folder berarti isi
-        // folder itu; dari pencarian berarti hasil pencarian saat itu.
-        val displayed = _uiState.value.videos
+        // Antrean mengikuti urutan daftar aktif, termasuk hasil pencarian atau isi folder.
+        val displayed = _uiState.value.displayedVideos
         _uiState.update {
             it.copy(
                 navigation = HomeNavigation.ToPlayer(
@@ -308,10 +324,10 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             playlistRepository.getAllPlaylists()
                 .catch { e ->
-                    _uiState.update { it.copy(isRefreshing = false, error = e.message) }
+                    _uiState.update { it.copy(isPlaylistRefreshing = false, error = e.message) }
                 }
                 .collect { playlists ->
-                    _uiState.update { it.copy(playlists = playlists, isRefreshing = false) }
+                    _uiState.update { it.copy(playlists = playlists, isPlaylistRefreshing = false) }
                 }
         }
     }
@@ -490,7 +506,7 @@ class HomeViewModel @Inject constructor(
                     )
                     exitSelectionMode()
                     refreshPlaybackInfo()
-                    refresh()
+                    reloadAfterMediaWrite()
                 }
                 is MediaWriteResult.NeedsConsent -> if (!isRetry) {
                     pendingConsentRetry = {
@@ -520,7 +536,7 @@ class HomeViewModel @Inject constructor(
                     playlistRepository.removeAllEntriesForVideo(video.path)
                     exitSelectionMode()
                     refreshPlaybackInfo()
-                    refresh()
+                    reloadAfterMediaWrite()
                 }
                 is MediaWriteResult.NeedsConsent -> if (!isRetry) {
                     pendingConsentRetry = { performDelete(video, isRetry = true) }
@@ -554,7 +570,7 @@ class HomeViewModel @Inject constructor(
     /** Video terpilih, terurut sesuai urutan memilih. */
     private fun orderedSelectedVideos(): List<VideoItem> {
         val state = _uiState.value
-        val byId = state.videos.associateBy { it.id }
+        val byId = state.displayedVideos.associateBy { it.id }
         return state.selectedVideoIds.mapNotNull { byId[it] }
     }
 
@@ -585,21 +601,28 @@ class HomeViewModel @Inject constructor(
 
     /** Keluar mode seleksi dan lupakan semua pilihan + dialog turunannya. */
     fun exitSelectionMode() {
-        _uiState.update {
-            it.copy(
-                selectionMode = false,
-                selectedVideoIds = emptyList(),
-                playlistPickerForSelection = false,
-                showSelectionInfo = false,
-                showDeleteSelectionConfirm = false
-            )
-        }
+        _uiState.update { it.withSelectionCleared() }
+    }
+
+    private fun HomeUiState.withSelectionCleared(): HomeUiState = copy(
+        selectionMode = false,
+        selectedVideoIds = emptyList(),
+        playlistPickerForSelection = false,
+        showSelectionInfo = false,
+        showDeleteSelectionConfirm = false
+    )
+
+    private fun HomeUiState.retainVisibleSelection(): HomeUiState {
+        if (!selectionMode) return this
+        val visibleIds = displayedVideos.mapTo(hashSetOf()) { it.id }
+        val remaining = selectedVideoIds.filter { it in visibleIds }
+        return if (remaining.isEmpty()) withSelectionCleared() else copy(selectedVideoIds = remaining)
     }
 
     /** Shortcut pojok kanan atas: pilih semua yang tampil; ketuk lagi saat semua terpilih = kosongkan. */
     fun onSelectAllClicked() {
         val state = _uiState.value
-        val allIds = state.videos.map { it.id }
+        val allIds = state.displayedVideos.map { it.id }
         if (allIds.isEmpty()) return
         if (state.selectedVideoIds.size == allIds.size &&
             state.selectedVideoIds.containsAll(allIds)
@@ -731,9 +754,11 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             val needsConsentPaths = mutableListOf<String>()
             var firstConsentSender: IntentSender? = null
+            var deletedAny = false
             for (video in videos) {
                 when (val result = videoRepository.deleteVideo(video.path)) {
                     MediaWriteResult.Success -> {
+                        deletedAny = true
                         playbackRepository.deletePosition(video.id)
                         playlistRepository.removeAllEntriesForVideo(video.path)
                     }
@@ -753,14 +778,19 @@ class HomeViewModel @Inject constructor(
                 val sender = videoRepository.createWriteConsentSender(needsConsentPaths)
                     ?: firstConsentSender
                 if (sender != null) {
-                    pendingConsentRetry = { performBatchDelete(videos, isRetry = true) }
+                    val remaining = videos.filter { it.path in needsConsentPaths }
+                    pendingConsentRetry = { performBatchDelete(remaining, isRetry = true) }
+                    if (deletedAny) {
+                        refreshPlaybackInfo()
+                        reloadAfterMediaWrite()
+                    }
                     _uiState.update { it.copy(consentIntentSender = sender) }
                     return@launch
                 }
             }
             exitSelectionMode()
             refreshPlaybackInfo()
-            refresh()
+            reloadAfterMediaWrite()
         }
     }
 }

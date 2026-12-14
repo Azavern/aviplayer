@@ -33,8 +33,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
-import com.azavern.aviplayer.R
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,11 +45,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import com.azavern.aviplayer.R
 import com.azavern.aviplayer.player.gesture.GestureZone
 import com.azavern.aviplayer.player.gesture.GestureZoneCalculator
 import com.azavern.aviplayer.ui.player.PlayerUiState
+import com.azavern.aviplayer.ui.theme.withTabularNumbers
 import com.azavern.aviplayer.utils.Constants
 import com.azavern.aviplayer.utils.TimeUtils
 import kotlinx.coroutines.delay
@@ -90,11 +91,10 @@ import kotlin.math.roundToInt
  * Nilai level diterapkan PlayerActivity (window & AudioManager);
  * komponen ini hanya membaca state dan memanggil callback.
  *
- * Zona mati (perintah Veo 2026-11-07): sentuhan yang MULAI di pita
- * atas layar (tarikan bar notifikasi HP / area judul + margin) atau
- * di pita bawah (area seekbar + tombol) diabaikan sepenuhnya — dua
- * area itu netral dari semua gesture di atas. Besarnya diatur di
- * Constants (GESTURE_TOP_DEAD_ZONE_DP / GESTURE_BOTTOM_DEAD_ZONE_DP).
+ * Pita atas/bawah menahan drag biasa yang dimulai di sana saat kontrol
+ * tampil. Visibilitas diambil saat pointer down. Di ruang kosong, ketuk
+ * dan tekan-tahan tetap tersedia. Saat kontrol sembunyi semua gesture
+ * aplikasi dapat dimulai di pita tersebut.
  *
  * Ambang mulai drag seek horizontal (RP1, perintah Veo 2026-11-13):
  * lebih kecil dari touchSlop sistem (Constants.GESTURE_SEEK_START_DP),
@@ -105,6 +105,7 @@ import kotlin.math.roundToInt
 @Composable
 fun GestureOverlay(
     uiState: PlayerUiState,
+    controlsVisible: Boolean,
     onBrightnessChange: (Float) -> Unit,
     onVolumeChange: (Float) -> Unit,
     onSeekPreview: (Long) -> Unit,
@@ -118,6 +119,7 @@ fun GestureOverlay(
     modifier: Modifier = Modifier
 ) {
     val stateRef = rememberUpdatedState(uiState)
+    val controlsVisibleRef = rememberUpdatedState(controlsVisible)
     val singleTapRef = rememberUpdatedState(onSingleTap)
     var levelFeedback by remember { mutableStateOf<LevelFeedback?>(null) }
     var holdFeedback by remember { mutableStateOf<HoldSpeedFeedback?>(null) }
@@ -141,8 +143,8 @@ fun GestureOverlay(
             .fillMaxSize()
             .pointerInput(Unit) {
                 val slop = viewConfiguration.touchSlop
-                val topDeadZonePx = Constants.GESTURE_TOP_DEAD_ZONE_DP.dp.toPx()
-                val bottomDeadZonePx = Constants.GESTURE_BOTTOM_DEAD_ZONE_DP.dp.toPx()
+                val topDragGuardPx = Constants.GESTURE_TOP_DRAG_GUARD_DP.dp.toPx()
+                val bottomDragGuardPx = Constants.GESTURE_BOTTOM_DRAG_GUARD_DP.dp.toPx()
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     if (down.isConsumed) return@awaitEachGesture
@@ -150,21 +152,14 @@ fun GestureOverlay(
                     val snapshot = stateRef.value
                     val startX = down.position.x
                     val startY = down.position.y
-                    // Zona mati: gesture yang mulai di pita atas/bawah
-                    // tidak diolah sama sekali (lihat KDoc di atas).
-                    if (startY < topDeadZonePx ||
-                        startY > size.height - bottomDeadZonePx
-                    ) {
-                        return@awaitEachGesture
-                    }
+                    val dragBlocked = controlsVisibleRef.value &&
+                        (startY < topDragGuardPx || startY > size.height - bottomDragGuardPx)
                     val zone = GestureZoneCalculator.getZone(startX, size.width.toFloat())
                     val startBrightness = snapshot.brightnessLevel.coerceIn(0f, 1f)
                     val startVolume = snapshot.volumeLevel
                     val startPositionMs = snapshot.currentPositionMs
                     val durationMs = snapshot.durationMs
 
-                    var totalDx = 0f
-                    var totalDy = 0f
                     var moved = false
                     var horizontal: Boolean? = null
                     var released: PointerInputChange? = null
@@ -208,12 +203,10 @@ fun GestureOverlay(
                             awaitPointerEvent()
                         }
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) {
-                            released = change
-                            break
-                        }
-                        totalDx = change.position.x - startX
-                        totalDy = change.position.y - startY
+                        if (change.isConsumed) break
+                        if (!change.pressed) released = change
+                        val totalDx = change.position.x - startX
+                        val totalDy = change.position.y - startY
                         if (!moved) {
                             // Horizontal dominan + melewati ambang
                             // kecil → drag seek: gesekan sangat kecil
@@ -232,7 +225,8 @@ fun GestureOverlay(
                                 horizontal = false
                             }
                         }
-                        if (moved) {
+                        val movedOnRelease = !holding && change.position != change.previousPosition
+                        if (moved && (change.pressed || movedOnRelease)) {
                             change.consume()
                             if (holding) {
                                 // Mode tahan: gerakan dimiliki speed —
@@ -262,11 +256,13 @@ fun GestureOverlay(
                                         )
                                     }
                                 }
-                            } else when (horizontal) {
+                            } else if (!dragBlocked) when (horizontal) {
                                 // Horizontal = seek, tanpa memandang area mulai.
                                 true -> {
                                     val deltaMs = GestureZoneCalculator.calculateSeekDeltaMs(
-                                        totalDx, size.width.toFloat(), durationMs
+                                        dxDp = totalDx / density,
+                                        screenWidthDp = size.width / density,
+                                        durationMs = durationMs
                                     )
                                     onSeekPreview(startPositionMs + deltaMs)
                                 }
@@ -296,7 +292,7 @@ fun GestureOverlay(
 
                     if (released == null) {
                         // Sentuhan hilang di tengah jalan: batalkan pratinjau.
-                        onSeekClear()
+                        if (!dragBlocked && horizontal == true && !holding) onSeekClear()
                         // Terputus saat menahan: kembali ke normal bila
                         // belum dikunci (sama seperti lepas biasa).
                         if (holding && !holdLocked) onHoldSpeedChange(1.0f)
@@ -332,7 +328,7 @@ fun GestureOverlay(
                                         },
                                         tapOffset,
                                         released.uptimeMillis,
-                                        label = "−${seekConfig.backwardSeconds}s"
+                                        seekSeconds = -seekConfig.backwardSeconds
                                     )
                                 }
                                 TapZone.FORWARD -> {
@@ -345,7 +341,7 @@ fun GestureOverlay(
                                         },
                                         tapOffset,
                                         released.uptimeMillis,
-                                        label = "+${seekConfig.forwardSeconds}s"
+                                        seekSeconds = seekConfig.forwardSeconds
                                     )
                                 }
                                 TapZone.PAUSE -> {
@@ -368,7 +364,7 @@ fun GestureOverlay(
                             // double tap lewat (LaunchedEffect di atas).
                             pendingSingleTapAt = released.uptimeMillis
                         }
-                    } else if (horizontal == true) {
+                    } else if (!dragBlocked && horizontal == true) {
                         onSeekCommit()
                     }
                     levelFeedback = null
@@ -398,7 +394,7 @@ fun GestureOverlay(
                 Text(
                     text = "${feedback.speed}×",
                     color = Color.White,
-                    style = MaterialTheme.typography.headlineMedium
+                    style = MaterialTheme.typography.headlineMedium.withTabularNumbers()
                 )
                 if (feedback.locked) {
                     Text(
@@ -456,8 +452,8 @@ private data class RippleState(
     val icon: TapRippleIcon,
     val offset: DpOffset,
     val id: Long,
-    /** Label durasi lewati (mis. "+30s"); null untuk jeda/lanjut. */
-    val label: String? = null
+    /** Selisih lompatan dalam detik; null untuk jeda/lanjut. */
+    val seekSeconds: Int? = null
 )
 
 @Composable
@@ -494,7 +490,7 @@ private fun LevelFeedbackIndicator(feedback: LevelFeedback, modifier: Modifier =
         Text(
             text = "${(feedback.fraction * 100).roundToInt()}%",
             color = Color.White,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelMedium.withTabularNumbers(),
             modifier = Modifier.padding(top = 6.dp)
         )
     }
@@ -516,14 +512,14 @@ private fun SeekPreviewIndicator(previewMs: Long, currentMs: Long, modifier: Mod
         Text(
             text = TimeUtils.msToTimestamp(previewMs),
             color = Color.White,
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.headlineSmall.withTabularNumbers(),
             modifier = Modifier.padding(top = 4.dp)
         )
         Text(
             text = (if (deltaMs >= 0) "+" else "−") +
                 TimeUtils.msToTimestamp(abs(deltaMs)),
             color = Color.White.copy(alpha = 0.8f),
-            style = MaterialTheme.typography.bodyMedium
+            style = MaterialTheme.typography.bodyMedium.withTabularNumbers()
         )
     }
 }
@@ -559,13 +555,17 @@ private fun TapRipple(state: RippleState, onFinished: () -> Unit) {
                 tint = Color.White.copy(alpha = (1f - progress.value).coerceIn(0f, 1f)),
                 modifier = Modifier.size(36.dp)
             )
-            state.label?.let { label ->
+            state.seekSeconds?.let { seconds ->
                 Text(
-                    text = label,
+                    text = stringResource(
+                        if (seconds < 0) R.string.player_seek_ripple_backward
+                        else R.string.player_seek_ripple_forward,
+                        abs(seconds)
+                    ),
                     color = Color.White.copy(
                         alpha = (1f - progress.value).coerceIn(0f, 1f)
                     ),
-                    style = MaterialTheme.typography.labelMedium
+                    style = MaterialTheme.typography.labelMedium.withTabularNumbers()
                 )
             }
         }

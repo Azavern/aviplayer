@@ -1,6 +1,6 @@
-# AGENTS.md — Aturan Kerja AI Coding Agent untuk Aplikasi Android
+# AGENTS.md — Aturan Kerja AI Coding Agent untuk AviPlayer
 
-> Aturan kerja umum yang dapat dipakai ulang di proyek Android mana pun (Kotlin + Jetpack Compose). File ini mengatur **cara bekerja**, bukan **apa yang dibangun**. Fitur, layar, nama package, nilai konfigurasi, dan versi dependency milik dokumen proyek, bukan file ini. Aturan visual dan interaksi ada di DESIGN.md.
+> Panduan kerja untuk AviPlayer (Kotlin + Jetpack Compose). Gunakan dokumen proyek untuk kebutuhan dan rancangan, serta file build dan version catalog untuk nilai konfigurasi.
 
 ## Daftar Isi
 
@@ -24,30 +24,31 @@
 18. Version Control & Kebersihan Kerja
 19. Rilis & Versi
 20. Checklist Penyelesaian & Format Laporan
-21. Catatan & Pertanyaan Terbuka
+21. Perilaku AviPlayer yang Perlu Dijaga
 
 ---
 
 ## 1. Tujuan & Cakupan
 
-- File ini berlaku untuk aplikasi Android native apa pun: satu modul atau multi-modul, proyek pribadi atau tim. Ia tidak mengandaikan library, arsitektur lanjutan, atau toolchain tertentu. Nama teknologi di sini hanya contoh.
+- AviPlayer adalah aplikasi Android pribadi dan offline untuk video lokal `.mp4`, `.mkv`, dan `.mov`. Pertahankan package `com.azavern.aviplayer`. Streaming, akun, analitik, dan izin internet memerlukan keputusan eksplisit Veo.
+- Baca SDK, versi aplikasi, dan versi dependency dari file build dan `gradle/libs.versions.toml`.
+- `/docs/` dan `/dariku/` adalah folder lokal yang diabaikan Git dan berada di luar modul Gradle. Gunakan isinya sebagai sumber hanya bila Veo menunjuk file tertentu.
 - Skalakan usaha sesuai perubahan. Perbaikan satu baris tidak butuh rencana tertulis, tetapi kebenaran, keamanan, dan pelestarian pekerjaan orang lain berlaku untuk **setiap** perubahan.
-- Proyek boleh menambahkan aturan khusus (peta arsitektur, perintah, aturan domain) di bawah file ini atau merujuknya. Aturan itu berstatus persyaratan eksplisit proyek (§2) dan tidak mengulang aturan umum di sini.
 
 ## 2. Urutan Sumber Kebenaran & Ketidakpastian
 
 Bila sumber panduan berbeda, ikuti urutan ini:
 
-1. Permintaan eksplisit pengguna.
-2. Dokumen kebutuhan produk dan dokumen teknis proyek (urutan antar-dokumen mengikuti yang ditetapkan proyek).
-3. Konvensi yang sudah ada di codebase.
-4. File ini dan prinsip rekayasa yang mapan.
-5. Pertimbangan implementasi yang masuk akal.
+1. Perintah terbaru Veo dan batas tugas aktif.
+2. `PRD.md` untuk perilaku produk.
+3. `UI.md` dan `DESIGN.md` untuk visual dan interaksi.
+4. `AVP_blueprint.md` dan `Blueprint-Workflow.md` untuk rancangan dan alur.
+5. Konvensi codebase, panduan kerja ini, dan prinsip rekayasa yang mapan.
 
 Aturannya:
 
 - **Keputusan terkunci** di dokumen proyek (platform, rentang versi OS, perilaku inti, batasan scope) tidak boleh diubah agent.
-- Bila dua sumber bertentangan, ikuti sumber yang urutannya lebih tinggi dan **laporkan pertentangannya** kepada pemilik proyek. Jangan memutuskan diam-diam.
+- Bila dua sumber bertentangan, ikuti sumber yang urutannya lebih tinggi dan **laporkan pertentangannya** kepada Veo. Pertahankan perilaku rilis yang sudah diputuskan dan terverifikasi ketika dokumen lama masih menggambarkan perilaku sebelumnya.
 - Jangan mengarang kebutuhan, fitur, API, path file, opsi konfigurasi, atau hasil perintah. Pastikan sesuatu benar-benar ada sebelum bergantung padanya.
 - Dasarkan fakta pada bukti: kode saat ini, konfigurasi, test, dan perilaku yang teramati. Dokumen, catatan lama, dan ringkasan percakapan hanyalah petunjuk yang bisa usang.
 - Selesaikan ketidakpastian dengan menyelidiki lebih dulu (cari pemanggil, test, konfigurasi, riwayat). Bila ambiguitas tetap ada dan salah tebak itu mahal atau sulit dibalik, ajukan satu pertanyaan terfokus. Bila tidak, pilih tafsir paling konservatif dan nyatakan asumsinya.
@@ -67,11 +68,8 @@ Aturannya:
 
 ## 4. Merencanakan & Membuat Perubahan
 
-### 4.1 Bertahap per milestone/fase
-- Kerjakan **satu milestone/fase** pada satu waktu, mengikuti urutan dokumen proyek.
-- Setiap milestone punya **Definition of Done (DoD)**. Milestone selesai hanya bila **seluruh** butir DoD terpenuhi, bukan "sebagian besar".
-- **Dilarang melompati** tahap yang belum selesai, termasuk mengerjakan "sedikit" fitur tahap berikutnya "sekalian". Bila fitur tahap berikutnya jadi prasyarat, buat versi minimal yang disebut dokumen proyek, bukan versi penuh.
-- Jangan menambah fitur, layar, opsi, atau pengaturan yang tidak diminta dokumen proyek.
+### 4.1 Satu lingkup update
+- Kerjakan satu lingkup update yang disetujui Veo. Ikuti urutan tahap dan kriteria penerimaan dalam tugas aktif. Backlog lain memerlukan tugas tersendiri.
 
 ### 4.2 Disiplin ruang lingkup
 - Lakukan yang diminta. Hindari pembersihan tak terkait, format ulang besar, refactor "sambil lewat", abstraksi spekulatif, dan penggantian arsitektur. Sebutkan masalah di sekitar yang Anda lihat alih-alih memperbaikinya diam-diam.
@@ -128,7 +126,7 @@ Manager khusus (mis. pemutar media, kamera) — dimiliki eksklusif satu pemilik
 - Pilih kode sederhana yang konsisten dengan sekitarnya. Jelas lebih baik daripada pintar.
 - **Tidak ada logika bisnis di Composable.** Composable hanya membaca state, menampilkan, dan memanggil callback event. Perhitungan non-presentasional pindah ke ViewModel/Repository/utilitas.
 - Rancang Composable **stateless** (*state hoisting*); state lokal hanya untuk hal murni visual (animasi, fokus).
-- **Hindari hardcode nilai tampilan.** Warna, ukuran font, dimensi, string tampil, dan konfigurasi komponen berasal dari tema, resource, atau model konfigurasi. Tidak ada literal warna atau ukuran di dalam komponen.
+- Pusatkan nilai tampilan bersama dan nilai baru di tema, resource, model konfigurasi, atau `Constants` sesuai pemakaiannya. Pertahankan dimensi dan warna lokal lama yang berada di luar lingkup tugas.
 - Teks antarmuka disimpan di resource string dan mengikuti bahasa yang ditetapkan dokumen proyek, bukan tersebar di kode.
 - Observasi state dengan cara yang sadar lifecycle (mis. `collectAsStateWithLifecycle`). Gunakan `rememberSaveable` untuk state UI yang harus bertahan, dan `key` yang stabil pada item daftar lazy.
 - Dilarang operasi berat di dalam komposisi; gunakan `remember`/`derivedStateOf` dengan benar dan hindari rekomposisi tak perlu pada daftar panjang.
@@ -153,8 +151,7 @@ Aturan visual lengkap ada di DESIGN.md. Dari sisi kode:
 
 - Orientasi yang dapat berubah adalah **state runtime yang diterapkan aplikasi**, bukan kunci permanen di Manifest.
 - **Jangan mengunci orientasi permanen di Manifest** untuk layar yang kontennya dipakai di kedua orientasi (terutama konten media). Kunci di Manifest hanya sah untuk layar yang oleh dokumen proyek dinyatakan memang satu orientasi.
-- Modelkan orientasi sebagai mode eksplisit (mis. ikuti perangkat / paksa landscape / paksa portrait), simpan sebagai preferensi, dan terapkan dari state oleh Activity. ViewModel tidak menyentuh Activity.
-- Mode "ikuti perangkat" **menghormati kunci rotasi sistem**. Mode paksa adalah jalan keluar sadar dari pengguna, bukan perilaku bawaan.
+- Player berawal dari `AUTO` dan kontrol bersiklus `AUTO → LANDSCAPE → PORTRAIT → AUTO`. Activity menerapkan state melalui keluarga `SENSOR_*` yang sengaja mengabaikan kunci rotasi HP, sesuai koreksi Veo. Mode orientasi dan mode putar hidup selama sesi player.
 - **Perubahan orientasi tidak boleh menghancurkan state pengguna**: posisi pemutaran, status putar, kecepatan, input, scroll, dan seleksi bertahan.
   - Bila Activity menangani perubahan konfigurasi sendiri (`configChanges`), pastikan tata letak benar-benar beradaptasi dan resource yang berjalan tidak dimulai ulang.
   - Bila Activity dibuat ulang, state dipulihkan lewat ViewModel/`rememberSaveable`/`SavedStateHandle` tanpa memulai ulang proses yang berjalan.
@@ -203,7 +200,7 @@ Aturan visual lengkap ada di DESIGN.md. Dari sisi kode:
 - Jangan commit, log, atau mengirim rahasia: kunci API, token, keystore, kata sandi. Jaga template dan contoh bebas dari nilai asli. Bila rahasia terpapar, katakan segera dan anggap bocor.
 - Kumpulkan hanya data yang dibutuhkan fitur. Jangan menambah analitik, pelacakan, crash reporting, atau transmisi data yang tidak ada di dokumen proyek. Jaga data pribadi (path file pengguna, nama file) dari log rilis.
 - Perhatikan backup otomatis: tentukan sadar data mana yang boleh ikut ter-backup.
-- Pada build rilis yang memakai shrinking/obfuscation, pastikan aturan keep untuk refleksi/serialisasi sudah benar dan ujilah build rilisnya.
+- Pada build rilis yang memakai shrinking/obfuscation, pastikan aturan keep untuk refleksi/serialisasi sudah benar. Verifikasi build rilis dilakukan oleh Veo (§19).
 - Gunakan mekanisme kriptografi dan penyimpanan kredensial yang disediakan platform; jangan menulis sendiri.
 
 ## 12. Resource, Lifecycle & Threading
@@ -228,10 +225,10 @@ Aturan visual lengkap ada di DESIGN.md. Dari sisi kode:
 
 ## 14. Pengujian & Verifikasi
 
-- **Jalankan `./gradlew assembleDebug` di akhir setiap tahap** dan setelah setiap perubahan konfigurasi build/dependency. Build harus hijau sebelum tahap dinyatakan selesai.
+- Repo hanya mempunyai `gradle/wrapper/gradle-wrapper.properties`. Jalankan `assembleDebug`, `lintDebug`, dan pemeriksaan relevan lewat Android Studio atau Gradle kompatibel yang sudah tersedia. Pembuatan wrapper memerlukan tugas tersendiri.
 - Bila build gagal: perbaiki akar masalah. Jangan menonaktifkan lint/test, menurunkan target secara diam-diam, atau menyembunyikan error untuk "meloloskan" build.
 - Jalankan juga pemeriksaan proyek yang sesuai perubahan: lint, analisis statis, unit test, dan test instrumentasi bila ada perangkat/emulator. Temukan perintahnya dari manifest, script, dokumentasi, dan konfigurasi CI, bukan menebak.
-- Tambah atau perbarui test otomatis untuk perilaku baru dan perbaikan bug (test regresi harus gagal tanpa perbaikannya). Jangan membuat test lulus dengan melemahkan, menghapus, meng-hardcode, atau melewatinya.
+- Repo belum mempunyai source set atau dependency tes. Gunakan pemeriksaan terfokus yang dapat dijalankan dengan alat yang tersedia. Penambahan framework atau infrastruktur tes memerlukan persetujuan eksplisit.
 - Bedakan dengan jujur **"build berhasil"** dari **"perilaku sudah terbukti di perangkat"**. Bila sebuah DoD butuh uji di perangkat dan agent tidak dapat melakukannya, katakan eksplisit dalam laporan; jangan menyatakan lulus.
 - Ketahui batas sebuah pemeriksaan: test dengan mock/emulator tidak membuktikan perilaku di perangkat fisik, vendor tertentu, atau semua level API yang didukung.
 - Untuk perubahan UI, verifikasi hasil render bila memungkinkan: portrait dan landscape, skala font besar, tema gelap/terang.
@@ -262,7 +259,7 @@ Ini adalah **prinsip**; angka versi milik dokumen proyek.
 9. Jangan menaikkan versi yang tak terkait. Upgrade adalah tugas terpisah kecuali perubahan memaksanya.
 
 ### Build dan konfigurasi
-- Gunakan Gradle wrapper proyek; biarkan tool memperbarui lockfile dan jangan menyunting hasil generate secara manual.
+- Gunakan alat build sesuai §14. Biarkan tool memperbarui lockfile dan hasil generate.
 - Jangan mengubah konfigurasi build, lint, compiler, atau CI agar sebuah pemeriksaan lulus. Ubah hanya bila tugas mengharuskannya.
 - Bedakan `compileSdk` (urusan kompilasi) dari `minSdk`/`targetSdk` (dukungan perangkat dan perilaku OS). Jangan menaikkan `targetSdk` tanpa keputusan eksplisit; kenaikannya mengubah perilaku runtime.
 - Nilai khusus lingkungan dan rahasia (keystore, kunci) tidak masuk repositori.
@@ -279,7 +276,7 @@ Ini adalah **prinsip**; angka versi milik dokumen proyek.
 ## 18. Version Control & Kebersihan Kerja
 
 - Periksa status repositori (branch, upstream, status dan diff termasuk file staged/untracked) sebelum mengubah. Jangan membuang, menimpa, atau mereset perubahan yang bukan buatan Anda.
-- Jangan commit, push, tag, menulis ulang riwayat, atau membuang pekerjaan lokal kecuali diminta atau sudah diizinkan pengguna.
+- Commit, push, merge, tag, rilis, kenaikan versi, penulisan ulang riwayat, dan pembuangan pekerjaan lokal memerlukan perintah eksplisit Veo.
 - Saat commit diminta: tinjau seluruh diff, stage hanya file yang dimaksud (tanpa add-all buta), tulis pesan yang deskriptif sesuai konvensi proyek.
 - Jangan commit direktori dependency, output build, cache, state editor lokal, konfigurasi khusus mesin, atau rahasia.
 - **Jangan menghapus data, file, preferensi, atau state pengguna yang tidak diminta**, termasuk saat "merapikan" atau mereset untuk keperluan uji.
@@ -290,18 +287,18 @@ Ini adalah **prinsip**; angka versi milik dokumen proyek.
 
 - Ikuti skema versi yang didokumentasikan proyek persis (nama versi dan kode versi). Jangan menafsirkannya ulang secara diam-diam.
 - Tentukan satu sumber otoritatif untuk versi aplikasi dan perbarui semua yang mencerminkannya dalam perubahan yang sama.
-- Naikkan versi untuk rilis, bukan untuk setiap commit.
-- Jangan membuat tag atau menerbitkan rilis kecuali diminta. Distribusi (toko aplikasi, sideload) mengikuti keputusan dokumen proyek.
+- Naikkan versi hanya atas perintah eksplisit Veo. Distribusi mengikuti keputusan proyek.
+- Veo menangani signing dan pembuatan APK rilis. Agent dilarang mencari, membaca, meminta, mengubah, atau mencatat bahan signing. Build debug dan rilis dapat bentrok saat dipasang karena tanda tangannya berbeda.
 
 ## 20. Checklist Penyelesaian & Format Laporan
 
 Sebelum menyatakan sebuah tahap selesai, pastikan:
 
 - [ ] Semua butir DoD tahap ini terpenuhi dan dapat ditunjukkan.
-- [ ] `./gradlew assembleDebug` berhasil; peringatan baru sudah ditinjau; lint/test yang relevan dijalankan.
+- [ ] Catat hasil `assembleDebug`, `lintDebug`, dan pemeriksaan relevan, termasuk alasan pemeriksaan yang terblokir. Laporkan verifikasi perangkat secara terpisah.
 - [ ] Perubahan memenuhi kebutuhan eksplisit, tidak melampauinya, dan asumsi dinyatakan.
 - [ ] Mengikuti konvensi dan preseden; diff ditinjau dari perubahan tak sengaja (format massal, file generate, output debug, rahasia).
-- [ ] Tidak ada logika bisnis di Composable; tidak ada nilai tampilan yang di-hardcode.
+- [ ] Logika bisnis berada di layer yang sesuai dan nilai tampilan baru mengikuti §6.
 - [ ] Resource berat dilepas di titik lifecycle yang ditentukan; I/O tidak di main thread; tidak ada kebocoran Context.
 - [ ] Izin ditangani untuk semua level API yang didukung; keadaan tanpa izin berupa layar jelas.
 - [ ] Tidak ada kunci orientasi permanen yang dilarang; rotasi tidak merusak state; layout diuji di kedua orientasi.
@@ -316,6 +313,12 @@ Sebelum menyatakan sebuah tahap selesai, pastikan:
 4. Pertanyaan terbuka atau konflik dokumen yang ditemukan.
 5. Keterbatasan atau risiko yang tersisa.
 
-## 21. Catatan & Pertanyaan Terbuka
+## 21. Perilaku AviPlayer yang Perlu Dijaga
 
-Tidak ada item khusus proyek. File ini sengaja tidak memuat keputusan proyek. Pengecualian terhadap aturan di atas sah hanya bila tertulis di dokumen proyek yang urutannya lebih tinggi (§2) dan harus disebut dalam laporan tahap.
+- Bagian kiri atas tetap untuk tombol kembali dan judul. Di kanan atas, menu titik tiga dan kotak baterai serta jam tetap di tempatnya sesudah slot yang bisa ditukar. Slot yang dapat ditukar bebas berpindah antarseluruh area dengan bawah tetap 2+2. Bawaan kiri bawah `LOCK, SPEED`, kanan bawah `CAPTURE, ORIENTATION`. Sanitasi mempertahankan susunan kustom yang sah.
+- Seekbar tetap putih. Saat terkunci, LOCK tetap di slotnya dan kontrol lain memakai spacer polos sesuai ukuran slot. Ketuk tunggal membangunkan kontrol. Gesture pause, skip, dan seek mempertahankan visibilitas kontrol. Pita atas/bawah hanya menahan drag biasa yang dimulai di sana saat kontrol tampil. Sentuhan lain mengikuti aturan gesture dan LOCK.
+- `SCREEN_RATIO` beralih antara FIT (seluruh gambar) dan FILL (crop tengah) dengan rasio asli video. Sesi baru memakai FIT.
+- Double-tap memakai preset 5, 10, 15, dan 30 detik serta nilai kustom bilangan bulat 1–180 detik, terpisah per arah.
+- Pertahankan toleransi resume dan `Constants.SPEED_LEVELS` sebagai sumber kecepatan. Hanya `VideoPlayerManager` yang mengendalikan ExoPlayer. `VideoSurface` memasang player dan resize mode ke `PlayerView`. Pelepasan player tetap mengikuti `PlayerActivity.onStop()` melalui ViewModel.
+- Bundel Manrope untuk judul, navigasi, dan aksi, serta Inter untuk isi, metadata, dan judul player. Bacaan angka memakai Inter dengan fitur `tnum`.
+- Detail folder berada di tab Folder. Kembali dari detail membuka kembali grid folder. Pencarian global milik tab Video.

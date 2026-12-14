@@ -2,20 +2,13 @@ package com.azavern.aviplayer.player.gesture
 
 import com.azavern.aviplayer.utils.Constants
 import kotlin.math.abs
-import kotlin.math.pow
-import kotlin.math.sign
 
 /**
  * Area sentuh player untuk gesture VERTIKAL (koreksi Veo 2026-11-04):
  * layar hanya dibagi DUA — paruh kiri kecerahan, paruh kanan volume.
  *
- * Gesture HORIZONTAL tidak memakai area sama sekali: menggeser ke
- * kiri/kanan di mana pun adalah seek. Yang membedakan aksi adalah
- * ARAH gerakan, bukan posisi mulai. (Blueprint awalnya membagi layar
- * jadi tiga zona dengan seek hanya di tengah — digantikan model ini.)
- *
- * Pemetaan seek-nya non-linear (RP2, perintah Veo 2026-11-13):
- * gesekan kecil = lompatan kecil, gesekan besar = lompatan besar.
+ * Drag horizontal yang diterima overlay memakai kurva seek yang sama
+ * untuk kedua paruh layar.
  */
 enum class GestureZone { BRIGHTNESS, VOLUME, NONE }
 
@@ -25,18 +18,10 @@ enum class GestureZone { BRIGHTNESS, VOLUME, NONE }
  */
 object GestureZoneCalculator {
 
-    /** Geser selebar layar penuh = seek selebar durasi penuh. */
-    private const val SEEK_SENSITIVITY = 1.0f
-
-    /**
-     * Pangkat kurva seek non-linear (RP2, perintah Veo 2026-11-13).
-     * Fraksi jarak geser dipangkatkan dulu sebelum dikali durasi:
-     * 2.0 artinya geser 10% lebar layar ≈ 1% durasi, 50% lebar ≈ 25%
-     * durasi, 100% lebar = durasi penuh. Dengan pemetaan linear lama,
-     * skip 5 detik pada episode 24 menit butuh gesekan ±0,6 mm —
-     * mustahil dikontrol jari (rekor terpendek Veo: 14 detik).
-     */
-    private const val SEEK_CURVE_EXPONENT = 2.0f
+    private const val SEEK_FINE_RANGE_MS = 14_000.0
+    private const val SEEK_FINE_HALF_DISTANCE_DP = 24.0
+    private const val SEEK_DURATION_SHARE = 0.25
+    private const val SEEK_COARSE_MAX_MS = 600_000.0
 
     /** Paruh layar tempat gesture dimulai: kiri = brightness, kanan = volume. */
     fun getZone(x: Float, screenWidth: Float): GestureZone {
@@ -57,18 +42,20 @@ object GestureZoneCalculator {
     }
 
     /**
-     * Perpindahan horizontal → perpindahan posisi putar (ms).
-     * Kurva non-linear (RP2): gesekan sangat kecil terasa halus
-     * (skip di bawah 5 detik jadi mungkin), gesekan lebar tetap bisa
-     * melompat jauh. Tanda arah dipertahankan; pratinjau di
-     * ViewModel dijepit ke [0, durasi], jadi nilai di luar rentang
-     * tidak pernah lolos.
+     * Delta seek dari jarak absolut dalam dp dan fraksinya terhadap lebar layar.
+     * Bagian awal mendekati 14 dtk dan mencapai separuhnya pada 24 dp. Bagian
+     * kuadrat memakai 25% durasi hingga 10 menit. Pada lebar 360 dp dan video
+     * 24 menit, 8 dp ≈ 3,7 dtk, 48 dp ≈ 15,7 dtk, dan 192 dp ≈ 114,8 dtk.
+     * Overlay menentukan ambang mulai. ViewModel menjepit posisi pratinjau.
      */
-    fun calculateSeekDeltaMs(dx: Float, screenWidth: Float, durationMs: Long): Long {
-        if (screenWidth <= 0f || durationMs <= 0L) return 0L
-        val fraction = (dx / screenWidth).coerceIn(-1f, 1f)
-        val curved = sign(fraction) * abs(fraction).pow(SEEK_CURVE_EXPONENT)
-        return (curved * durationMs * SEEK_SENSITIVITY).toLong()
+    fun calculateSeekDeltaMs(dxDp: Float, screenWidthDp: Float, durationMs: Long): Long {
+        if (screenWidthDp <= 0f || durationMs <= 0L) return 0L
+        val distance = abs(dxDp.toDouble()).coerceAtMost(screenWidthDp.toDouble())
+        val fraction = distance / screenWidthDp
+        val fine = SEEK_FINE_RANGE_MS * distance / (distance + SEEK_FINE_HALF_DISTANCE_DP)
+        val coarseRange = minOf(durationMs * SEEK_DURATION_SHARE, SEEK_COARSE_MAX_MS)
+        val delta = (fine + coarseRange * fraction * fraction).toLong().coerceAtMost(durationMs)
+        return if (dxDp < 0f) -delta else delta
     }
 
     /**

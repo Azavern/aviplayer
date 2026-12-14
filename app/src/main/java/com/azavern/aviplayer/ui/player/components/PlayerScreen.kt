@@ -82,6 +82,7 @@ fun PlayerScreen(
     onPlayPauseClick: () -> Unit,
     onSeekTo: (Long) -> Unit,
     onRotateClick: () -> Unit,
+    onScreenRatioClick: () -> Unit,
     onBackClick: () -> Unit,
     onSpeedClick: () -> Unit,
     onSetPlaybackSpeed: (Float) -> Unit,
@@ -166,6 +167,7 @@ fun PlayerScreen(
         onPrevious = { noteInteraction(); onPreviousClick() },
         onNext = { noteInteraction(); onNextClick() },
         onRotate = { noteInteraction(); onRotateClick() },
+        onScreenRatio = { noteInteraction(); onScreenRatioClick() },
         onCapture = { noteInteraction(); onCaptureClick() },
         onSpeed = { noteInteraction(); onSpeedClick() },
         onMute = { noteInteraction(); onMuteClick() },
@@ -193,6 +195,7 @@ fun PlayerScreen(
     ) {
         VideoSurface(
             player = player,
+            screenRatioMode = uiState.screenRatioMode,
             modifier = Modifier.fillMaxSize()
         )
 
@@ -211,6 +214,7 @@ fun PlayerScreen(
         } else {
             GestureOverlay(
                 uiState = uiState,
+                controlsVisible = controlsVisible,
                 onBrightnessChange = { noteInteraction(); onBrightnessChange(it) },
                 onVolumeChange = { noteInteraction(); onVolumeChange(it) },
                 // RP1: aksi gesture (pause/skip/seek) TIDAK memakai

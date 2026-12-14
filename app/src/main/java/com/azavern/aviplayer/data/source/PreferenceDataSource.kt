@@ -166,8 +166,8 @@ class PreferenceDataSource @Inject constructor(
         prefs[KEY_CONTROL_LAYOUT_JSON]
     }
 
-    suspend fun setControlLayoutJson(json: String) {
-        dataStore.edit { it[KEY_CONTROL_LAYOUT_JSON] = json }
+    suspend fun updateControlLayoutJson(update: (String?) -> String) {
+        dataStore.edit { prefs -> prefs[KEY_CONTROL_LAYOUT_JSON] = update(prefs[KEY_CONTROL_LAYOUT_JSON]) }
     }
 
     companion object {

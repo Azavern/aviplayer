@@ -15,15 +15,10 @@ import com.azavern.aviplayer.ui.player.PlayerUiState
 /**
  * Baris kontrol bawah player — dirender dari [ControlLayoutConfig]
  * (Milestone 7): tiga area dalam satu baris, kiri [bottomLeftSlots],
- * tengah [centerSlots], kanan [bottomRightSlots]. Slot EMPTY dan
- * slot yang fiturnya belum ada tidak digambar.
+ * tengah [centerSlots], kanan [bottomRightSlots]. EMPTY tidak digambar.
  *
- * Susunan bawaan: tengah = sebelumnya / putar-jeda besar /
- * berikutnya; kiri bawah (tetap 2 slot) = kunci / kamera (LOCK
- * pindah dari kiri tengah, konsep fix Veo 2026-11-08); kanan bawah
- * (tetap 2 slot) = kecepatan / rotasi, kecepatan di samping rotasi
- * dan rotasi paling pojok. Pengguna bisa menukar posisi tombol
- * lewat layar Kustomisasi.
+ * Bawaan kiri bawah Kunci/Kecepatan, tengah Sebelumnya/Putar-Jeda/Berikutnya,
+ * dan kanan bawah Screenshot/Rotasi. Editor dapat menukar slot antarseluruh area.
  *
  * Mode [lockedOnly] (player terkunci): semua slot selain LOCK
  * digambar sebagai spacer tak terlihat berukuran sama, sehingga
@@ -51,7 +46,7 @@ fun PlayerControls(
         ) {
             layout.bottomLeftSlots.forEach { slot ->
                 if (lockedOnly && slot != ControlSlot.LOCK) {
-                    ControlSlotSpacer(slot = slot)
+                    ControlSlotSpacer(slot = slot, playbackSpeed = uiState.playbackSpeed)
                 } else {
                     ControlSlotButton(slot = slot, uiState = uiState, actions = actions)
                 }
@@ -63,7 +58,11 @@ fun PlayerControls(
         ) {
             layout.centerSlots.forEach { slot ->
                 if (lockedOnly && slot != ControlSlot.LOCK) {
-                    ControlSlotSpacer(slot = slot, prominent = slot == ControlSlot.PLAY_PAUSE)
+                    ControlSlotSpacer(
+                        slot = slot,
+                        playbackSpeed = uiState.playbackSpeed,
+                        prominent = slot == ControlSlot.PLAY_PAUSE
+                    )
                 } else {
                     ControlSlotButton(
                         slot = slot,
@@ -80,7 +79,7 @@ fun PlayerControls(
         ) {
             layout.bottomRightSlots.forEach { slot ->
                 if (lockedOnly && slot != ControlSlot.LOCK) {
-                    ControlSlotSpacer(slot = slot)
+                    ControlSlotSpacer(slot = slot, playbackSpeed = uiState.playbackSpeed)
                 } else {
                     ControlSlotButton(slot = slot, uiState = uiState, actions = actions)
                 }

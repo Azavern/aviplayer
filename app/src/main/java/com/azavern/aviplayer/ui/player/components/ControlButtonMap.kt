@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Pause
@@ -17,6 +18,7 @@ import androidx.compose.material.icons.rounded.StayCurrentLandscape
 import androidx.compose.material.icons.rounded.StayCurrentPortrait
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -25,12 +27,19 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.azavern.aviplayer.R
+import com.azavern.aviplayer.ui.theme.withTabularNumbers
 import com.azavern.aviplayer.data.model.ControlSlot
 import com.azavern.aviplayer.data.model.OrientationMode
 import com.azavern.aviplayer.ui.player.PlayerUiState
+import com.azavern.aviplayer.ui.player.ScreenRatioMode
+
+private val ControlTouchSize = 48.dp
 
 /**
  * Kumpulan aksi kontrol player, diteruskan sebagai satu objek ke
@@ -42,6 +51,7 @@ data class PlayerControlActions(
     val onPrevious: () -> Unit,
     val onNext: () -> Unit,
     val onRotate: () -> Unit,
+    val onScreenRatio: () -> Unit,
     val onCapture: () -> Unit,
     val onSpeed: () -> Unit,
     val onMute: () -> Unit,
@@ -57,8 +67,8 @@ data class PlayerControlActions(
  *
  * NEXT aktif hanya bila antrean konteks masih punya video
  * berikutnya (uiState.hasNext, Milestone 10); di ujung antrean ia
- * kembali redup dan nonaktif. SCREEN_RATIO dan EMPTY tidak
- * dirender (fitur belum ada / slot kosong).
+ * kembali redup dan nonaktif. SCREEN_RATIO menampilkan aksi untuk
+ * ukuran layar berikutnya. EMPTY tidak digambar.
  */
 @Composable
 fun ControlSlotButton(
@@ -136,9 +146,9 @@ fun ControlSlotButton(
                 // Nilai apa adanya, sama seperti indikator hold-speed
                 // (GestureOverlay): "%.1f" membulatkan 0.75 → "0.8"
                 // dan 1.25 → "1.3" — ketahuan Veo 2026-11-13.
-                text = "${uiState.playbackSpeed}×",
+                text = speedLabel(uiState.playbackSpeed),
                 color = Color.White,
-                style = MaterialTheme.typography.titleSmall
+                style = MaterialTheme.typography.titleSmall.withTabularNumbers()
             )
         }
 
@@ -174,28 +184,62 @@ fun ControlSlotButton(
             )
         }
 
-        ControlSlot.SCREEN_RATIO, ControlSlot.EMPTY -> Unit
+        ControlSlot.SCREEN_RATIO -> IconButton(
+            onClick = actions.onScreenRatio,
+            modifier = modifier.size(ControlTouchSize)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.AspectRatio,
+                contentDescription = stringResource(
+                    when (uiState.screenRatioMode) {
+                        ScreenRatioMode.FIT -> R.string.player_action_fill_screen
+                        ScreenRatioMode.FILL -> R.string.player_action_fit_screen
+                    }
+                ),
+                tint = Color.White
+            )
+        }
+
+        ControlSlot.EMPTY -> Unit
     }
 }
 
 /**
  * Pengganti tak terlihat sebuah slot pada mode terkunci: kotak
  * kosong dengan JEJAK UKURAN yang sama seperti tombol aslinya di
- * [ControlSlotButton] (IconButton 48dp; putar/jeda menonjol 64dp;
- * tombol teks kecepatan ±56dp). Berkat spacer ini tombol LOCK yang
- * sendirian tersisa tetap duduk PERSIS di posisi slotnya — ia tidak
- * berpindah tempat saat player dikunci, tombol-tombol lainlah yang
- * menghilang dari sekelilingnya (konsep Veo 2026-11-08). EMPTY dan
- * SCREEN_RATIO memang tidak berjejak, sama seperti render aslinya.
+ * [ControlSlotButton] agar LOCK tetap di tempat saat kontrol lain hilang.
+ * EMPTY tidak punya jejak. SCREEN_RATIO memakai kotak 48dp.
  */
 @Composable
-fun ControlSlotSpacer(slot: ControlSlot, prominent: Boolean = false) {
-    if (slot == ControlSlot.EMPTY || slot == ControlSlot.SCREEN_RATIO) return
-    val width = when {
-        prominent && slot == ControlSlot.PLAY_PAUSE -> 64.dp
-        slot == ControlSlot.SPEED -> 56.dp
-        else -> 48.dp
+fun ControlSlotSpacer(slot: ControlSlot, playbackSpeed: Float, prominent: Boolean = false) {
+    when {
+        slot == ControlSlot.EMPTY -> Unit
+        prominent && slot == ControlSlot.PLAY_PAUSE -> Box(Modifier.size(64.dp))
+        slot == ControlSlot.SPEED -> {
+            val textSize = rememberTextMeasurer().measure(
+                text = speedLabel(playbackSpeed),
+                style = MaterialTheme.typography.titleSmall.withTabularNumbers()
+            ).size
+            val padding = ButtonDefaults.TextButtonContentPadding
+            val direction = LocalLayoutDirection.current
+            val width = with(LocalDensity.current) {
+                val left = padding.calculateLeftPadding(direction).roundToPx()
+                val right = padding.calculateRightPadding(direction).roundToPx()
+                (textSize.width + left + right).toDp()
+            }
+            val height = with(LocalDensity.current) {
+                val top = padding.calculateTopPadding().roundToPx()
+                val bottom = padding.calculateBottomPadding().roundToPx()
+                (textSize.height + top + bottom).toDp()
+            }
+            Box(
+                Modifier
+                    .width(maxOf(ButtonDefaults.MinWidth, width))
+                    .height(maxOf(ControlTouchSize, height))
+            )
+        }
+        else -> Box(Modifier.size(ControlTouchSize))
     }
-    val height = if (prominent && slot == ControlSlot.PLAY_PAUSE) 64.dp else 48.dp
-    Box(Modifier.width(width).height(height))
 }
+
+private fun speedLabel(speed: Float): String = "${speed}×"

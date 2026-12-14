@@ -9,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -20,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.azavern.aviplayer.R
+import com.azavern.aviplayer.ui.theme.withInter
+import com.azavern.aviplayer.ui.theme.withTabularNumbers
 import com.azavern.aviplayer.data.model.VideoItem
 import com.azavern.aviplayer.utils.FileUtils
 import com.azavern.aviplayer.utils.TimeUtils
@@ -45,7 +48,7 @@ fun RenameVideoDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.home_rename_title)) },
+        title = { Text(stringResource(R.string.home_rename_title), style = LocalTextStyle.current.withInter()) },
         text = {
             Column {
                 OutlinedTextField(
@@ -101,7 +104,7 @@ fun FileInfoDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.home_info_title)) },
+        title = { Text(stringResource(R.string.home_info_title), style = LocalTextStyle.current.withInter()) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 InfoField(stringResource(R.string.home_info_name), video.fileName)
@@ -136,12 +139,12 @@ fun FileInfoDialog(
 private fun InfoField(label: String, value: String) {
     Text(
         text = label,
-        style = MaterialTheme.typography.labelMedium,
+        style = MaterialTheme.typography.labelMedium.withInter(),
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     Text(
         text = value,
-        style = MaterialTheme.typography.bodyMedium,
+        style = MaterialTheme.typography.bodyMedium.withTabularNumbers(),
         modifier = Modifier.fillMaxWidth()
     )
     Spacer(modifier = Modifier.height(12.dp))
@@ -164,7 +167,7 @@ fun SelectionInfoDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.home_selection_info_title)) },
+        title = { Text(stringResource(R.string.home_selection_info_title), style = LocalTextStyle.current.withInter()) },
         text = {
             Column {
                 InfoField(
@@ -199,7 +202,7 @@ fun DeleteSelectionDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.home_delete_selection_title, count)) },
+        title = { Text(stringResource(R.string.home_delete_selection_title, count), style = LocalTextStyle.current.withTabularNumbers()) },
         text = { Text(stringResource(R.string.home_delete_selection_message)) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
@@ -226,7 +229,7 @@ fun DeleteVideoDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.home_delete_title)) },
+        title = { Text(stringResource(R.string.home_delete_title), style = LocalTextStyle.current.withInter()) },
         text = { Text(stringResource(R.string.home_delete_message, video.fileName)) },
         confirmButton = {
             TextButton(onClick = onConfirm) {

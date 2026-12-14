@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,6 +43,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.azavern.aviplayer.R
+import com.azavern.aviplayer.ui.theme.withInter
+import com.azavern.aviplayer.ui.theme.withManrope
+import com.azavern.aviplayer.ui.theme.withTabularNumbers
 import com.azavern.aviplayer.data.model.PlaylistInfo
 import com.azavern.aviplayer.utils.TimeUtils
 
@@ -145,7 +149,7 @@ fun PlaylistScreen(
     deleting?.let { playlist ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text(stringResource(R.string.playlist_delete_title)) },
+            title = { Text(stringResource(R.string.playlist_delete_title), style = LocalTextStyle.current.withInter()) },
             text = {
                 Text(stringResource(R.string.playlist_delete_message, playlist.name))
             },
@@ -226,7 +230,7 @@ private fun PlaylistCard(
             Text(
                 text = stringResource(R.string.playlist_video_count, playlist.videoCount) +
                     " · " + TimeUtils.msToTimestamp(playlist.totalDurationMs),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.withTabularNumbers(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp)
             )
@@ -240,14 +244,14 @@ private fun PlaylistCard(
                 onDismissRequest = { menuExpanded = false }
             ) {
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.playlist_menu_rename)) },
+                    text = { Text(stringResource(R.string.playlist_menu_rename), style = LocalTextStyle.current.withManrope()) },
                     onClick = {
                         menuExpanded = false
                         onRename()
                     }
                 )
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.playlist_menu_delete)) },
+                    text = { Text(stringResource(R.string.playlist_menu_delete), style = LocalTextStyle.current.withManrope()) },
                     onClick = {
                         menuExpanded = false
                         onDelete()
@@ -270,7 +274,7 @@ fun PlaylistNameDialog(
     var name by remember { mutableStateOf(initialName) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = { Text(title, style = LocalTextStyle.current.withInter()) },
         text = {
             OutlinedTextField(
                 value = name,
@@ -304,7 +308,8 @@ fun PlaylistPickerDialog(
     playlists: List<PlaylistInfo>,
     onPick: (Long) -> Unit,
     onCreateAndPick: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    videoTitleIsCount: Boolean = false
 ) {
     var creatingNew by remember { mutableStateOf(false) }
 
@@ -321,13 +326,19 @@ fun PlaylistPickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.playlist_pick_title, videoTitle)) },
+        title = {
+            val style = LocalTextStyle.current
+            Text(
+                text = stringResource(R.string.playlist_pick_title, videoTitle),
+                style = if (videoTitleIsCount) style.withTabularNumbers() else style.withInter()
+            )
+        },
         text = {
             LazyColumn {
                 items(playlists, key = { it.id }) { playlist ->
                     Text(
                         text = playlist.name,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyLarge.withManrope(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onPick(playlist.id) }
@@ -337,7 +348,7 @@ fun PlaylistPickerDialog(
                 item {
                     Text(
                         text = "+ " + stringResource(R.string.playlist_create_new_row),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyLarge.withManrope(),
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
                             .fillMaxWidth()

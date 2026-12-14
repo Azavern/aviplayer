@@ -6,12 +6,8 @@ import kotlinx.serialization.Serializable
  * Jenis tombol yang bisa menempati slot kontrol player
  * (Blueprint Bagian 8). Diserialkan sebagai nama enum di JSON layout.
  *
- * Yang sudah berfungsi: PLAY_PAUSE, PREVIOUS, NEXT, ORIENTATION,
- * CAPTURE, SPEED, MUTE (tombol bisu, tambahan Veo 2026-11-04), dan
- * LOCK (kunci kontrol, fitur Veo 2026-11-07 — rumah bawaannya di
- * kiri bawah sejak konsep fix 2026-11-08). SCREEN_RATIO masih menunggu fiturnya;
- * ia tidak ditawarkan editor dan tidak dirender player (slot-nya
- * diperlakukan seperti EMPTY).
+ * SCREEN_RATIO mengganti FIT dan FILL. EMPTY menandai posisi kosong
+ * di editor. Nama enum dipertahankan untuk pembacaan JSON lama.
  */
 @Serializable
 enum class ControlSlot {

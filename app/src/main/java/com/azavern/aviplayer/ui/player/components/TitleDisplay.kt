@@ -49,6 +49,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.azavern.aviplayer.R
+import com.azavern.aviplayer.ui.theme.Inter
+import com.azavern.aviplayer.ui.theme.withTabularNumbers
 import com.azavern.aviplayer.data.model.ControlSlot
 import com.azavern.aviplayer.data.model.PlaybackMode
 import com.azavern.aviplayer.data.model.TitleConfig
@@ -143,6 +145,7 @@ fun TitleDisplay(
         } else {
             Text(
                 text = title,
+                fontFamily = Inter,
                 color = Color(titleConfig.color),
                 fontSize = titleConfig.fontSizeSp.sp,
                 fontWeight = if (titleConfig.isBold) FontWeight.Bold else FontWeight.Normal,
@@ -165,7 +168,7 @@ fun TitleDisplay(
         }
         topRightSlots.forEach { slot ->
             if (lockedOnly && slot != ControlSlot.LOCK) {
-                ControlSlotSpacer(slot = slot)
+                ControlSlotSpacer(slot = slot, playbackSpeed = uiState.playbackSpeed)
             } else if (slot != ControlSlot.EMPTY) {
                 ControlSlotButton(slot = slot, uiState = uiState, actions = actions)
             }
@@ -340,7 +343,7 @@ private fun SystemStatusIndicator(modifier: Modifier = Modifier) {
         Text(
             text = timeLabel,
             color = Color.White,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelMedium.withTabularNumbers(),
             modifier = Modifier.padding(top = 2.dp)
         )
     }

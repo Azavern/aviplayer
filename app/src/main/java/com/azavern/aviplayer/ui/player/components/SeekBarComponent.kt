@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.azavern.aviplayer.ui.theme.withTabularNumbers
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -61,7 +62,7 @@ fun SeekBarComponent(
         Text(
             text = TimeUtils.msToTimestamp(displayPosition),
             color = Color.White,
-            style = MaterialTheme.typography.bodySmall
+            style = MaterialTheme.typography.bodySmall.withTabularNumbers()
         )
         Slider(
             value = displayPosition.toFloat(),
@@ -108,7 +109,7 @@ fun SeekBarComponent(
         Text(
             text = TimeUtils.msToTimestamp(durationMs),
             color = Color.White,
-            style = MaterialTheme.typography.bodySmall
+            style = MaterialTheme.typography.bodySmall.withTabularNumbers()
         )
     }
 }

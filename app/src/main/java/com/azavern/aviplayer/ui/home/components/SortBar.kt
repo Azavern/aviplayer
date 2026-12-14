@@ -14,6 +14,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.azavern.aviplayer.R
+import com.azavern.aviplayer.ui.theme.withManrope
 import com.azavern.aviplayer.data.model.SortConfig
 import com.azavern.aviplayer.data.model.SortField
 
@@ -67,7 +69,7 @@ fun SortBar(
             ) {
                 SortField.entries.forEach { field ->
                     DropdownMenuItem(
-                        text = { Text(sortFieldLabel(field)) },
+                        text = { Text(sortFieldLabel(field), style = LocalTextStyle.current.withManrope()) },
                         trailingIcon = if (field == sortConfig.field) {
                             { Icon(Icons.Filled.Check, contentDescription = null) }
                         } else {

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AspectRatio
@@ -22,19 +23,30 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.azavern.aviplayer.R
+import com.azavern.aviplayer.ui.theme.withInter
+import com.azavern.aviplayer.ui.theme.withTabularNumbers
 import com.azavern.aviplayer.data.model.ControlLayoutConfig
 import com.azavern.aviplayer.data.model.ControlSlot
 import com.azavern.aviplayer.data.model.SeekConfig
@@ -64,7 +76,8 @@ fun ControlSwapEditor(
     onSlotTapped: (SlotPosition) -> Unit,
     onResetLayout: () -> Unit,
     seekConfig: SeekConfig,
-    onSeekConfigChanged: (SeekConfig) -> Unit,
+    onSeekForwardChanged: (Int) -> Unit,
+    onSeekBackwardChanged: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -123,19 +136,20 @@ fun ControlSwapEditor(
 
         SeekDurationSection(
             seekConfig = seekConfig,
-            onSeekConfigChanged = onSeekConfigChanged
+            onSeekForwardChanged = onSeekForwardChanged,
+            onSeekBackwardChanged = onSeekBackwardChanged
         )
     }
 }
 
 /**
- * Pilihan durasi lewati double-tap: dua baris chip (Maju & Mundur),
- * masing-masing dari pilihan SeekConfig.OPTIONS detik.
+ * Preset dan durasi kustom double-tap tersedia terpisah untuk Maju dan Mundur.
  */
 @Composable
 private fun SeekDurationSection(
     seekConfig: SeekConfig,
-    onSeekConfigChanged: (SeekConfig) -> Unit
+    onSeekForwardChanged: (Int) -> Unit,
+    onSeekBackwardChanged: (Int) -> Unit
 ) {
     Column {
         Text(
@@ -146,12 +160,12 @@ private fun SeekDurationSection(
         SeekDurationRow(
             label = stringResource(R.string.controls_seek_forward),
             selectedSeconds = seekConfig.forwardSeconds,
-            onSelected = { onSeekConfigChanged(seekConfig.copy(forwardSeconds = it)) }
+            onSelected = onSeekForwardChanged
         )
         SeekDurationRow(
             label = stringResource(R.string.controls_seek_backward),
             selectedSeconds = seekConfig.backwardSeconds,
-            onSelected = { onSeekConfigChanged(seekConfig.copy(backwardSeconds = it)) }
+            onSelected = onSeekBackwardChanged
         )
     }
 }
@@ -162,6 +176,8 @@ private fun SeekDurationRow(
     selectedSeconds: Int,
     onSelected: (Int) -> Unit
 ) {
+    var customDialogOpen by rememberSaveable { mutableStateOf(false) }
+    val customSelected = selectedSeconds !in SeekConfig.PRESETS
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -174,17 +190,104 @@ private fun SeekDurationRow(
             modifier = Modifier.padding(end = 12.dp)
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SeekConfig.OPTIONS.forEach { seconds ->
+            SeekConfig.PRESETS.forEach { seconds ->
                 FilterChip(
                     selected = seconds == selectedSeconds,
                     onClick = { onSelected(seconds) },
                     label = {
-                        Text(stringResource(R.string.seek_option_seconds, seconds))
+                        Text(
+                            text = stringResource(R.string.seek_option_seconds, seconds),
+                            style = LocalTextStyle.current.withTabularNumbers()
+                        )
                     }
                 )
             }
+            FilterChip(
+                selected = customSelected,
+                onClick = { customDialogOpen = true },
+                label = {
+                    if (customSelected) {
+                        Text(
+                            text = stringResource(R.string.seek_option_custom_seconds, selectedSeconds),
+                            style = LocalTextStyle.current.withTabularNumbers()
+                        )
+                    } else {
+                        Text(stringResource(R.string.seek_option_custom))
+                    }
+                }
+            )
         }
     }
+    if (customDialogOpen) {
+        CustomSeekDurationDialog(
+            directionLabel = label,
+            initialSeconds = selectedSeconds,
+            onDismiss = { customDialogOpen = false },
+            onSave = { seconds ->
+                onSelected(seconds)
+                customDialogOpen = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun CustomSeekDurationDialog(
+    directionLabel: String,
+    initialSeconds: Int,
+    onDismiss: () -> Unit,
+    onSave: (Int) -> Unit
+) {
+    var input by rememberSaveable { mutableStateOf(initialSeconds.toString()) }
+    var rejectedInput by rememberSaveable { mutableStateOf(false) }
+    val seconds = SeekConfig.parseCustomSeconds(input)
+    val error = when {
+        rejectedInput -> stringResource(R.string.seek_custom_format_error)
+        seconds == null -> stringResource(
+            R.string.seek_custom_range_error, SeekConfig.MIN_SECONDS, SeekConfig.MAX_SECONDS
+        )
+        else -> null
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.seek_custom_title, directionLabel),
+                style = LocalTextStyle.current.withInter()
+            )
+        },
+        text = {
+            OutlinedTextField(
+                value = input,
+                onValueChange = { value ->
+                    rejectedInput = !SeekConfig.acceptsInput(value)
+                    if (!rejectedInput) input = value
+                },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.seek_custom_input_label)) },
+                textStyle = LocalTextStyle.current.withTabularNumbers(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                isError = error != null,
+                supportingText = if (error != null) {
+                    { Text(error, style = LocalTextStyle.current.withTabularNumbers()) }
+                } else null
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { seconds?.let(onSave) },
+                enabled = error == null
+            ) {
+                Text(stringResource(R.string.home_dialog_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.home_dialog_cancel))
+            }
+        }
+    )
 }
 
 @Composable

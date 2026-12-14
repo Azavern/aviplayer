@@ -43,6 +43,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
 import com.azavern.aviplayer.R
+import com.azavern.aviplayer.ui.theme.withInter
+import com.azavern.aviplayer.ui.theme.withManrope
+import com.azavern.aviplayer.ui.theme.withTabularNumbers
 import com.azavern.aviplayer.data.model.PlaylistEntry
 import com.azavern.aviplayer.data.model.PlaylistInfo
 import com.azavern.aviplayer.utils.TimeUtils
@@ -110,7 +113,7 @@ fun PlaylistDetailScreen(
         if (entries.isEmpty()) {
             Text(
                 text = stringResource(R.string.playlist_empty_detail),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.withManrope(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(16.dp)
             )
@@ -199,13 +202,13 @@ fun PlaylistDetailScreen(
                         ) {
                             Text(
                                 text = entry.videoTitle,
-                                style = MaterialTheme.typography.titleSmall,
+                                style = MaterialTheme.typography.titleSmall.withInter(),
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = TimeUtils.msToTimestamp(entry.durationMs),
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodySmall.withTabularNumbers(),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(top = 2.dp)
                             )

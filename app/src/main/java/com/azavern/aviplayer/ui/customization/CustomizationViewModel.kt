@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.azavern.aviplayer.data.model.ControlLayoutConfig
 import com.azavern.aviplayer.data.model.ControlSlot
 import com.azavern.aviplayer.data.model.FolderVisibilityConfig
-import com.azavern.aviplayer.data.model.SeekConfig
 import com.azavern.aviplayer.data.model.ThemeConfig
 import com.azavern.aviplayer.data.model.TitleConfig
 import com.azavern.aviplayer.data.repository.FolderRepository
@@ -90,13 +89,13 @@ class CustomizationViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.updateFolderVisibilityConfig(config) }
     }
 
-    fun onControlLayoutChanged(config: ControlLayoutConfig) {
-        viewModelScope.launch { settingsRepository.updateControlLayoutConfig(config) }
+    /** Perubahan durasi lewati double-tap dari tab Tombol. */
+    fun onSeekForwardChanged(seconds: Int) {
+        viewModelScope.launch { settingsRepository.updateSeekForwardSeconds(seconds) }
     }
 
-    /** Perubahan durasi lewati double-tap dari tab Tombol. */
-    fun onSeekConfigChanged(config: SeekConfig) {
-        viewModelScope.launch { settingsRepository.updateSeekConfig(config) }
+    fun onSeekBackwardChanged(seconds: Int) {
+        viewModelScope.launch { settingsRepository.updateSeekBackwardSeconds(seconds) }
     }
 
     fun onResetControlLayout() {
@@ -123,14 +122,15 @@ class CustomizationViewModel @Inject constructor(
         }
     }
 
-    /** Tukar isi dua posisi slot lalu simpan layout baru. */
+    /** Baca dan tukar dalam satu edit agar pertukaran beruntun memakai layout terbaru. */
     fun swapControlSlots(posA: SlotPosition, posB: SlotPosition) {
-        val config = _uiState.value.controlLayoutConfig
-        val slotA = slotAt(config, posA)
-        val slotB = slotAt(config, posB)
-        if (slotA == slotB) return
-        val updated = setSlot(setSlot(config, posA, slotB), posB, slotA)
-        onControlLayoutChanged(updated)
+        viewModelScope.launch {
+            settingsRepository.updateControlLayoutConfig { config ->
+                val slotA = slotAt(config, posA)
+                val slotB = slotAt(config, posB)
+                if (slotA == slotB) config else setSlot(setSlot(config, posA, slotB), posB, slotA)
+            }
+        }
     }
 
     companion object {

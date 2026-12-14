@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.azavern.aviplayer.R
+import com.azavern.aviplayer.ui.theme.withInter
 
 /**
  * Bar video terakhir diputar, menempel di atas navigasi bawah
@@ -75,7 +76,7 @@ fun MiniPlayerBar(
             )
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleSmall.withInter(),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier

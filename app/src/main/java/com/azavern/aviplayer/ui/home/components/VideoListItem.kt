@@ -24,6 +24,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,6 +45,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.azavern.aviplayer.R
+import com.azavern.aviplayer.ui.theme.withInter
+import com.azavern.aviplayer.ui.theme.withManrope
+import com.azavern.aviplayer.ui.theme.withTabularNumbers
 import com.azavern.aviplayer.data.model.VideoItem
 import com.azavern.aviplayer.utils.FileUtils
 import com.azavern.aviplayer.utils.TimeUtils
@@ -131,7 +135,7 @@ fun VideoListItem(
                     Text(
                         text = selectionIndex.toString(),
                         color = MaterialTheme.colorScheme.onPrimary,
-                        style = MaterialTheme.typography.labelMedium
+                        style = MaterialTheme.typography.labelMedium.withTabularNumbers()
                     )
                 }
             }
@@ -160,7 +164,7 @@ fun VideoListItem(
                         offset = Offset(0f, 0f),
                         blurRadius = 4f
                     )
-                ),
+                ).withTabularNumbers(),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 6.dp, bottom = 4.dp)
@@ -190,7 +194,7 @@ fun VideoListItem(
         ) {
             Text(
                 text = video.name,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.withInter(),
                 color = if (isLastPlayed) {
                     MaterialTheme.colorScheme.primary
                 } else {
@@ -205,7 +209,7 @@ fun VideoListItem(
                 .joinToString(separator = "  ")
             Text(
                 text = metadata,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.withTabularNumbers(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 modifier = Modifier.padding(top = 4.dp)
@@ -221,35 +225,35 @@ fun VideoListItem(
                 onDismissRequest = { menuExpanded = false }
             ) {
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.home_action_play)) },
+                    text = { Text(stringResource(R.string.home_action_play), style = LocalTextStyle.current.withManrope()) },
                     onClick = {
                         menuExpanded = false
                         onPlayClick(video)
                     }
                 )
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.home_action_select)) },
+                    text = { Text(stringResource(R.string.home_action_select), style = LocalTextStyle.current.withManrope()) },
                     onClick = {
                         menuExpanded = false
                         onSelectClick(video)
                     }
                 )
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.playlist_add_to)) },
+                    text = { Text(stringResource(R.string.playlist_add_to), style = LocalTextStyle.current.withManrope()) },
                     onClick = {
                         menuExpanded = false
                         onAddToPlaylistClick(video)
                     }
                 )
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.home_action_rename)) },
+                    text = { Text(stringResource(R.string.home_action_rename), style = LocalTextStyle.current.withManrope()) },
                     onClick = {
                         menuExpanded = false
                         onRenameClick(video)
                     }
                 )
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.home_action_info)) },
+                    text = { Text(stringResource(R.string.home_action_info), style = LocalTextStyle.current.withManrope()) },
                     onClick = {
                         menuExpanded = false
                         onInfoClick(video)
@@ -259,6 +263,7 @@ fun VideoListItem(
                     text = {
                         Text(
                             text = stringResource(R.string.home_action_delete),
+                            style = LocalTextStyle.current.withManrope(),
                             color = MaterialTheme.colorScheme.error
                         )
                     },

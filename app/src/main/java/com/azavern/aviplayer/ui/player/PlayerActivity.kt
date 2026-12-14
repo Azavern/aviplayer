@@ -121,6 +121,7 @@ class PlayerActivity : ComponentActivity() {
                     onPlayPauseClick = viewModel::togglePlayPause,
                     onSeekTo = viewModel::seekTo,
                     onRotateClick = viewModel::cycleOrientationMode,
+                    onScreenRatioClick = viewModel::toggleScreenRatio,
                     onBackClick = { finish() },
                     onSpeedClick = viewModel::cycleSpeed,
                     onSetPlaybackSpeed = viewModel::setPlaybackSpeed,

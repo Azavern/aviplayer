@@ -84,29 +84,28 @@ class SettingsRepository @Inject constructor(
 
     /**
      * Layout kontrol player dari JSON; JSON rusak/kosong → Default.
-     * Hasil selalu lewat [ControlLayoutConfig.sanitized]: area kiri
-     * atas terkunci (perintah Veo), tombol yang terlanjur tersimpan
-     * di sana dipindah ke kanan bawah.
+     * [ControlLayoutConfig.sanitized] memperbaiki slot lama dan menjaga
+     * penempatan sah di area yang bisa ditukar.
      */
     fun getControlLayoutConfig(): Flow<ControlLayoutConfig> =
-        preferenceDataSource.getControlLayoutJson().map { json ->
-            if (json.isNullOrBlank()) {
-                ControlLayoutConfig.Default
-            } else {
-                runCatching {
-                    layoutJson.decodeFromString<ControlLayoutConfig>(json)
-                }.getOrDefault(ControlLayoutConfig.Default)
-            }.sanitized()
-        }
+        preferenceDataSource.getControlLayoutJson().map(::decodeControlLayout)
 
-    suspend fun updateControlLayoutConfig(config: ControlLayoutConfig) {
-        preferenceDataSource.setControlLayoutJson(
+    private fun decodeControlLayout(json: String?): ControlLayoutConfig {
+        if (json.isNullOrBlank()) return ControlLayoutConfig.Default
+        return runCatching {
+            layoutJson.decodeFromString<ControlLayoutConfig>(json)
+        }.getOrDefault(ControlLayoutConfig.Default).sanitized()
+    }
+
+    suspend fun updateControlLayoutConfig(update: (ControlLayoutConfig) -> ControlLayoutConfig) {
+        preferenceDataSource.updateControlLayoutJson { json ->
+            val config = update(decodeControlLayout(json))
             layoutJson.encodeToString(ControlLayoutConfig.serializer(), config)
-        )
+        }
     }
 
     suspend fun resetControlLayoutToDefault() {
-        updateControlLayoutConfig(ControlLayoutConfig.Default)
+        updateControlLayoutConfig { ControlLayoutConfig.Default }
     }
 
     // ---- Visibilitas folder (Milestone 9) ----
@@ -159,7 +158,7 @@ class SettingsRepository @Inject constructor(
 
     // ---- Durasi lewati double-tap (maju/mundur terpisah) ----
 
-    /** Durasi lewati dari DataStore; nilai di luar pilihan → 10 detik. */
+    /** Durasi lewati dari DataStore, termasuk nilai kustom lama yang masih sah. */
     fun getSeekConfig(): Flow<SeekConfig> = combine(
         preferenceDataSource.getSeekForwardSeconds(),
         preferenceDataSource.getSeekBackwardSeconds()
@@ -170,13 +169,16 @@ class SettingsRepository @Inject constructor(
         )
     }
 
-    suspend fun updateSeekConfig(config: SeekConfig) {
-        preferenceDataSource.setSeekForwardSeconds(
-            SeekConfig.sanitize(config.forwardSeconds)
-        )
-        preferenceDataSource.setSeekBackwardSeconds(
-            SeekConfig.sanitize(config.backwardSeconds)
-        )
+    suspend fun updateSeekForwardSeconds(seconds: Int) {
+        if (seconds in SeekConfig.MIN_SECONDS..SeekConfig.MAX_SECONDS) {
+            preferenceDataSource.setSeekForwardSeconds(seconds)
+        }
+    }
+
+    suspend fun updateSeekBackwardSeconds(seconds: Int) {
+        if (seconds in SeekConfig.MIN_SECONDS..SeekConfig.MAX_SECONDS) {
+            preferenceDataSource.setSeekBackwardSeconds(seconds)
+        }
     }
 
     /** Semua konfigurasi tampilan player dalam satu Flow. */

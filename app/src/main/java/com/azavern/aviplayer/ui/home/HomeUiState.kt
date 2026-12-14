@@ -14,13 +14,16 @@ import com.azavern.aviplayer.data.model.VideoItem
  * (dibersihkan HomeScreen lewat HomeViewModel.onNavigationHandled).
  */
 data class HomeUiState(
-    val videos: List<VideoItem> = emptyList(),
+    val videoList: HomeVideoList = HomeVideoList(),
+    val folderVideoList: HomeVideoList = HomeVideoList(),
     val folders: List<FolderItem> = emptyList(),
     val playlists: List<PlaylistInfo> = emptyList(),
     val activeTab: HomeTab = HomeTab.VIDEO,
     val activeFolder: FolderItem? = null,
     val searchQuery: String = "",
-    val isLoading: Boolean = true,
+    val isFolderGridLoading: Boolean = true,
+    val isFolderGridRefreshing: Boolean = false,
+    val folderGridHasError: Boolean = false,
     val hasPermission: Boolean = false,
     val error: String? = null,
     val themeConfig: ThemeConfig = ThemeConfig.Default,
@@ -41,8 +44,7 @@ data class HomeUiState(
     val pendingPlaylistVideo: VideoItem? = null,
     /** Urutan daftar video yang sedang berlaku (sorting global). */
     val sortConfig: SortConfig = SortConfig.Default,
-    /** Sedang memuat ulang daftar (tarik-untuk-segarkan / tombol refresh). */
-    val isRefreshing: Boolean = false,
+    val isPlaylistRefreshing: Boolean = false,
     /** Dialog aksi file dari menu titik-tiga video yang sedang terbuka. */
     val pendingFileAction: PendingFileAction? = null,
     /**
@@ -65,6 +67,34 @@ data class HomeUiState(
     val showSelectionInfo: Boolean = false,
     /** Dialog konfirmasi hapus untuk seluruh pilihan sedang tampil. */
     val showDeleteSelectionConfirm: Boolean = false
+) {
+    val displayedVideoList: HomeVideoList?
+        get() = when (activeTab) {
+            HomeTab.VIDEO -> videoList
+            HomeTab.FOLDER -> folderVideoList.takeIf { activeFolder != null }
+            HomeTab.PLAYLIST -> null
+        }
+
+    val displayedVideos: List<VideoItem>
+        get() = displayedVideoList?.videos.orEmpty()
+
+    val isRefreshing: Boolean
+        get() = when (activeTab) {
+            HomeTab.VIDEO -> videoList.isRefreshing
+            HomeTab.FOLDER -> if (activeFolder == null) {
+                isFolderGridRefreshing
+            } else {
+                folderVideoList.isRefreshing
+            }
+            HomeTab.PLAYLIST -> isPlaylistRefreshing
+        }
+}
+
+data class HomeVideoList(
+    val videos: List<VideoItem> = emptyList(),
+    val isLoading: Boolean = true,
+    val isRefreshing: Boolean = false,
+    val hasError: Boolean = false
 )
 
 enum class HomeTab { VIDEO, FOLDER, PLAYLIST }

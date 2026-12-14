@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
@@ -32,7 +33,9 @@ import com.azavern.aviplayer.data.model.FolderItem
 fun FolderGridScreen(
     folders: List<FolderItem>,
     isLoading: Boolean,
+    hasError: Boolean,
     onFolderClick: (FolderItem) -> Unit,
+    gridState: LazyGridState,
     modifier: Modifier = Modifier
 ) {
     when {
@@ -63,7 +66,9 @@ fun FolderGridScreen(
                         modifier = Modifier.size(48.dp)
                     )
                     Text(
-                        text = stringResource(R.string.home_empty_folders),
+                        text = stringResource(
+                            if (hasError) R.string.home_load_folders_error else R.string.home_empty_folders
+                        ),
                         style = MaterialTheme.typography.titleMedium,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(top = 12.dp)
@@ -74,6 +79,7 @@ fun FolderGridScreen(
         else -> {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
+                state = gridState,
                 contentPadding = PaddingValues(8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
