@@ -186,6 +186,7 @@ fun PlayerScreen(
     // Wadah tempat slot LOCK tinggal saat ini (kanan atas atau
     // gugus bawah) — sanitized() menjamin LOCK ada tepat di satu
     // area; saat terkunci hanya wadah itulah yang tetap dirender.
+    val titleMeasurements = remember { TitleMeasurements() }
     val lockInTopBar = ControlSlot.LOCK in layout.topRightSlots
 
     Box(
@@ -283,6 +284,7 @@ fun PlayerScreen(
                 brightnessLevel = uiState.brightnessLevel,
                 onVolumeChange = { noteInteraction(); onVolumeChange(it) },
                 onBrightnessChange = { noteInteraction(); onBrightnessChange(it) },
+                measurements = titleMeasurements,
                 lockedOnly = uiState.isLocked
             )
         }

@@ -42,10 +42,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.azavern.aviplayer.R
@@ -59,6 +62,12 @@ import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+/** Ukuran spacer harus bertahan saat animasi mengeluarkan bar dari komposisi. */
+class TitleMeasurements {
+    var titleHeight by mutableIntStateOf(0)
+    var statusSize by mutableStateOf(IntSize.Zero)
+}
 
 /**
  * Bar atas player — mengikuti referensi Veo (2026-11-04):
@@ -115,8 +124,10 @@ fun TitleDisplay(
     onVolumeChange: (Float) -> Unit,
     onBrightnessChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
-    lockedOnly: Boolean = false
+    lockedOnly: Boolean = false,
+    measurements: TitleMeasurements = remember { TitleMeasurements() }
 ) {
+    val density = LocalDensity.current
     var modeMenuOpen by remember { mutableStateOf(false) }
     Row(
         modifier = modifier
@@ -141,7 +152,7 @@ fun TitleDisplay(
         if (lockedOnly) {
             // Spacer polos pengganti judul; bobot sama supaya slot
             // kanan atas tidak bergeser dari posisi aslinya.
-            Box(Modifier.weight(1f))
+            Box(Modifier.weight(1f).height(with(density) { measurements.titleHeight.toDp() }))
         } else {
             Text(
                 text = title,
@@ -157,6 +168,7 @@ fun TitleDisplay(
                 },
                 modifier = Modifier
                     .weight(1f)
+                    .onSizeChanged { measurements.titleHeight = it.height }
                     .then(
                         if (titleConfig.marqueeEnabled && titleConfig.maxLines == 1) {
                             Modifier.basicMarquee()
@@ -274,10 +286,14 @@ fun TitleDisplay(
         }
         // Kotak baterai + jam: tetap, paling pojok kanan atas.
         if (lockedOnly) {
-            // Spacer polos pengganti kotak baterai/jam (lebar ±38dp).
-            Box(Modifier.width(38.dp))
+            Box(
+                Modifier.size(
+                    width = with(density) { measurements.statusSize.width.toDp() },
+                    height = with(density) { measurements.statusSize.height.toDp() }
+                )
+            )
         } else {
-            SystemStatusIndicator()
+            SystemStatusIndicator(Modifier.onSizeChanged { measurements.statusSize = it })
         }
     }
 }
