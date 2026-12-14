@@ -217,7 +217,7 @@ Keluarga **Rounded** (blueprint). Ukuran: kecil **16dp** (chip, lencana), standa
 |---|---|---|
 | Instant | 100ms | Umpan balik tekan |
 | Fast | 150ms | Keluar menu, thumb seek membesar, label orientasi masuk/keluar |
-| Normal | 200ms | Fade kontrol player, switch, animasi ukuran kecil, menu masuk, crossfade tab |
+| Normal | 200ms | Fade kontrol player, switch, animasi ukuran kecil, menu masuk, perpindahan tab |
 | Moderate | 300ms | Dialog, perubahan layar kecil |
 | Relaxed | 450ms | Tidak dipakai |
 
@@ -254,9 +254,9 @@ Keluarga **Rounded** (blueprint). Ukuran: kecil **16dp** (chip, lencana), standa
 │                                  │
 │   Konten tab aktif               │
 │   (Video / Folder / Daftar Putar)│
-│                         [ + ]    │  ← FAB, hanya di tab Daftar Putar
-├──────────────────────────────────┤
-│ [Video]  [Folder]  [Daftar Putar]│  ← Navigation bar M3 (bawah)
+│                          [FAB]  │
+│         (Mini-player)            │  ← Bila ada video terakhir
+│     (Video  [ikon]  [ikon])      │  ← Hanya tab aktif berlabel
 └──────────────────────────────────┘
 ```
 
@@ -266,13 +266,15 @@ Beranda tampil **portrait** (⚠PT-22). Latar layar = Background.
 
 | Tab | Label | Ikon terpilih | Ikon tidak terpilih |
 |---|---|---|---|
-| Video | "Video" | `PlayCircle` terisi | `PlayCircle` outline |
-| Folder | "Folder" | `Folder` terisi | `FolderOpen` |
-| Daftar Putar | "Daftar Putar" (⚠PT-01) | `QueueMusic` terisi (varian auto-mirrored) | `QueueMusic` outline |
+| Video | "Video" | `VideoLibrary` terisi | `VideoLibrary` outline |
+| Folder | "Folder" | `Folder` terisi | `Folder` outline |
+| Daftar Putar | "Daftar Putar" (⚠PT-01) | `PlaylistPlay` terisi (auto-mirrored) | `PlaylistPlay` outline (auto-mirrored) |
 
-- Kontainer: Surface dengan bayangan SM; label Manrope 12sp (Button/Caption), ikon 24dp.
-- Terpilih: **ikon terisi + warna aksen + kontainer indikator aksen lembut** (padanan Primary Light). Tidak terpilih: ikon outline + Text Secondary. Status terpilih tidak hanya dibedakan oleh bayangan.
-- Pergantian tab: crossfade pada konten; posisi gulir tiap tab dipertahankan.
+- Navbar berbentuk pill melayang dengan jarak dari tepi layar dan area gestur sistem. Permukaan sedikit tembus pandang dengan garis tepi tipis menjaga kontras di atas daftar.
+- Hanya tab aktif menampilkan label. Indikator lembut bergerak bersama perubahan lebar tab aktif, dan semua tab memiliki nama untuk pembaca layar.
+- Ketuk tab atau geser horizontal untuk berpindah halaman. Posisi gulir Video, Folder, dan Daftar Putar disimpan terpisah. Geser antarhalaman dinonaktifkan saat mencari dengan keyboard terbuka, di dalam folder, atau dalam mode pilih.
+- Mini-player tampil sebagai permukaan terpisah dengan celah di atas navbar. Keduanya turun setelah konten bergulir vertikal dan naik lagi setelah gulir berhenti. Tombol kembali ke atas ikut turun sampai margin bawah, lalu kembali ke atas bilah. Ketiganya menyingkir saat keyboard tampil. Item terakhir punya ruang agar tetap dapat ditekan.
+- Saat memilih video, satu bilah melayang menggantikan navbar dan mini-player. Lima ikon memiliki nama aksesibilitas: Putar, Tambah ke Playlist, Ganti Nama, Informasi File, dan Hapus. Hapus memakai warna destruktif. Ganti Nama aktif hanya saat tepat satu video dipilih.
 
 ### 3.3 Bilah pencarian
 - Komponen pencarian M3 (*docked*/*search bar*), tinggi 48dp, radius 14–16dp, **inset** (Surface Dark + bayangan inset); placeholder Text Secondary; ikon pencarian 24dp.
@@ -341,7 +343,7 @@ Beberapa baris shimmer yang meniru item (thumbnail 16:9 + dua baris teks). Warna
 | Interaksi | Ketuk kartu → tampilkan video di dalam folder; ripple + efek tekan |
 
 ### 5.2 Daftar video dalam folder
-Memakai anatomi item §4, dibatasi pada folder yang dipilih; ada penunjuk folder aktif dan jalan kembali ke grid.
+Memakai anatomi item §4, dibatasi pada folder yang dipilih. Navbar disembunyikan. Geser ke kanan untuk menggeser dan memudarkan halaman detail sambil menampakkan grid di belakangnya. Tarikan yang pendek atau batal mengembalikan detail. Kontrol tutup pada nama folder dan tombol Kembali juga membuka kembali grid. Saat memilih video, Kembali lebih dulu keluar dari mode pilih.
 
 ---
 
@@ -684,7 +686,7 @@ Kontrol yang dipakai di editor:
 - **PT-24** — Tombol **Shuffle** ada di blueprint tetapi tidak di PRD; dicantumkan karena tidak bertentangan, perlu konfirmasi; perilaku visualnya belum ditetapkan.
 - **PT-34** — Gradien tombol utama: referensi memakai Primary Gradient `#8172FF → #5946EF`; aturan turunan gradien dan tone "Light/Soft/Dark" untuk aksen kustom belum ada. Sampai diputuskan, tombol utama memakai isian aksen solid. Ujung terang gradien (`#8172FF`) di bawah 4,5:1 dengan teks putih.
 - **PT-35** — Pemetaan elemen → skala tipografi (§2.7) adalah usulan; juga keluarga huruf judul player.
-- **PT-36** — Durasi gerak elemen yang tidak disebut sumber: fade kontrol, crossfade tab, lama tampil indikator gestur dan penanda ketuk dua kali (angka §2.9 adalah usulan dari token referensi).
+- **PT-36** — Durasi gerak elemen yang tidak disebut sumber: fade kontrol, perpindahan tab, lama tampil indikator gestur dan penanda ketuk dua kali (angka §2.9 adalah usulan dari token referensi).
 - **PT-37** — Pengurangan animasi: perilaku marquee dan shimmer saat pengguna mengurangi animasi di sistem (usulan di §2.9) tidak ada di PRD/blueprint.
 - **PT-38** — Konversi satuan: referensi memakai px (web); dokumen ini membacanya sebagai dp (teks sebagai sp) tanpa penskalaan. Konfirmasi bila ingin skala berbeda.
 - **PT-39** — Dimensi yang tidak ditetapkan sumber: tinggi baris item video, ukuran ikon folder, ukuran dan offset strip thumbnail playlist, ukuran lencana aplikasi asal.

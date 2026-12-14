@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.azavern.aviplayer.R
 import com.azavern.aviplayer.data.model.FolderItem
@@ -36,13 +37,16 @@ fun FolderGridScreen(
     hasError: Boolean,
     onFolderClick: (FolderItem) -> Unit,
     gridState: LazyGridState,
-    modifier: Modifier = Modifier
+    bottomContentPadding: Dp,
+    modifier: Modifier = Modifier,
+    userScrollEnabled: Boolean = true
 ) {
     when {
         isLoading -> {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(8.dp),
+                userScrollEnabled = userScrollEnabled,
+                contentPadding = PaddingValues(8.dp, 8.dp, 8.dp, 8.dp + bottomContentPadding),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = modifier.fillMaxSize()
@@ -52,7 +56,7 @@ fun FolderGridScreen(
         }
         folders.isEmpty() -> {
             Box(
-                modifier = modifier.fillMaxSize(),
+                modifier = modifier.fillMaxSize().padding(bottom = bottomContentPadding),
                 contentAlignment = Alignment.Center
             ) {
                 Column(
@@ -79,8 +83,9 @@ fun FolderGridScreen(
         else -> {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
+                userScrollEnabled = userScrollEnabled,
                 state = gridState,
-                contentPadding = PaddingValues(8.dp),
+                contentPadding = PaddingValues(8.dp, 8.dp, 8.dp, 8.dp + bottomContentPadding),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = modifier.fillMaxSize()

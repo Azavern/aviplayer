@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -15,7 +16,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -29,8 +29,11 @@ import coil3.compose.AsyncImage
 import com.azavern.aviplayer.R
 import com.azavern.aviplayer.ui.theme.withInter
 
+private val MiniPlayerMaxWidth = 360.dp
+private const val MiniPlayerWidthFraction = 0.92f
+
 /**
- * Bar video terakhir diputar, menempel di atas navigasi bawah
+ * Bar video terakhir diputar, melayang terpisah di atas navigasi bawah
  * (referensi Veo 2026-11-03, bagian opsional). Tap bar / tombol putar
  * membuka PlayerActivity pada video itu — resume posisi mengurus
  * sisanya (Milestone 2). Tombol ✕ menyembunyikannya sampai ada video
@@ -47,15 +50,11 @@ fun MiniPlayerBar(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 3.dp,
-        modifier = modifier.fillMaxWidth()
-    ) {
+    HomeBarSurface(modifier.widthIn(max = MiniPlayerMaxWidth).fillMaxWidth(MiniPlayerWidthFraction)) {
         Row(
             modifier = Modifier
                 .clickable { onPlayClick() }
-                .padding(horizontal = 4.dp, vertical = 6.dp),
+                .padding(horizontal = HomeBarStyle.innerPadding, vertical = HomeBarStyle.innerPadding),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onDismiss) {

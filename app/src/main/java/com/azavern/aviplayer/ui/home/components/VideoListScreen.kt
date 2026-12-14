@@ -3,6 +3,7 @@ package com.azavern.aviplayer.ui.home.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.azavern.aviplayer.R
 import com.azavern.aviplayer.data.model.FolderItem
@@ -52,6 +54,7 @@ fun VideoListScreen(
     selectionMode: Boolean,
     selectedVideoIds: List<String>,
     listState: LazyListState,
+    bottomContentPadding: Dp,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxSize()) {
@@ -78,13 +81,16 @@ fun VideoListScreen(
 
         when {
             isLoading -> {
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = bottomContentPadding)
+                ) {
                     items(count = 6) { ShimmerVideoItem() }
                 }
             }
             videos.isEmpty() -> {
                 Box(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().padding(bottom = bottomContentPadding),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(
@@ -124,7 +130,11 @@ fun VideoListScreen(
                 }
             }
             else -> {
-                LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = bottomContentPadding)
+                ) {
                     items(items = videos, key = { it.id }) { video ->
                         val position = playbackPositions[video.id]
                         val progress = if (
