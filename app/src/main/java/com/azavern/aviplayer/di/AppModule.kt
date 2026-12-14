@@ -82,8 +82,9 @@ object AppModule {
     fun providePlaylistRepository(
         playlistDao: PlaylistDao,
         playlistEntryDao: PlaylistEntryDao,
-        fileScanner: FileScannerDataSource
-    ): PlaylistRepository = PlaylistRepository(playlistDao, playlistEntryDao, fileScanner)
+        fileScanner: FileScannerDataSource,
+        database: AppDatabase
+    ): PlaylistRepository = PlaylistRepository(playlistDao, playlistEntryDao, fileScanner, database)
 
     @Provides
     @Singleton

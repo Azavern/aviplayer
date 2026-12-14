@@ -1,8 +1,11 @@
 package com.azavern.aviplayer.ui.home
 
 import android.content.IntentSender
+import android.database.SQLException
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.azavern.aviplayer.R
 import com.azavern.aviplayer.data.model.FolderGridLayout
 import com.azavern.aviplayer.data.model.FolderItem
 import com.azavern.aviplayer.data.model.PlaylistEntry
@@ -11,6 +14,7 @@ import com.azavern.aviplayer.data.model.SortField
 import com.azavern.aviplayer.data.model.VideoItem
 import com.azavern.aviplayer.data.repository.FolderRepository
 import com.azavern.aviplayer.data.repository.PlaybackRepository
+import com.azavern.aviplayer.data.repository.PlaylistOrderResult
 import com.azavern.aviplayer.data.repository.PlaylistRepository
 import com.azavern.aviplayer.data.repository.SettingsRepository
 import com.azavern.aviplayer.data.repository.VideoRepository
@@ -18,10 +22,12 @@ import com.azavern.aviplayer.data.source.MediaWriteResult
 import com.azavern.aviplayer.utils.FileUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
@@ -46,10 +52,14 @@ class HomeViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
+    private val libraryResults = Channel<Int>(Channel.BUFFERED)
+    val libraryResultMessages = libraryResults.receiveAsFlow()
+
     private var videoLoadJob: Job? = null
     private var folderGridJob: Job? = null
     private var folderVideoJob: Job? = null
     private var playlistEntriesJob: Job? = null
+    private var storedPlaylistEntries = emptyList<PlaylistEntry>()
 
     init {
         // Tema mengikuti SettingsRepository (Milestone 4): HomeActivity
@@ -98,8 +108,9 @@ class HomeViewModel @Inject constructor(
 
     private fun refreshPlaybackInfo() {
         viewModelScope.launch {
-            val positions = playbackRepository.getAllPositions()
-            val lastPlayed = playbackRepository.getLastPlayed()
+            val (positions, lastPlayed) = libraryOperationOrNull {
+                playbackRepository.getAllPositions() to playbackRepository.getLastPlayed()
+            } ?: return@launch
             _uiState.update { state ->
                 state.copy(
                     playbackPositions = positions,
@@ -364,34 +375,45 @@ class HomeViewModel @Inject constructor(
     fun createPlaylist(name: String) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
-        viewModelScope.launch { playlistRepository.createPlaylist(trimmed) }
+        writePlaylist { playlistRepository.createPlaylist(trimmed) > 0 }
     }
 
     fun renamePlaylist(playlistId: Long, newName: String) {
         val trimmed = newName.trim()
         if (trimmed.isEmpty()) return
-        viewModelScope.launch { playlistRepository.renamePlaylist(playlistId, trimmed) }
+        val current = _uiState.value.playlists.find { it.id == playlistId }
+        if (current?.name == trimmed) return
+        writePlaylist(noRowsMessage = R.string.library_result_playlist_missing) {
+            playlistRepository.renamePlaylist(playlistId, trimmed) > 0
+        }
     }
 
     fun deletePlaylist(playlistId: Long) {
-        viewModelScope.launch { playlistRepository.deletePlaylist(playlistId) }
-        if (_uiState.value.openPlaylistId == playlistId) onClosePlaylist()
+        writePlaylist(
+            noRowsMessage = R.string.library_result_playlist_missing,
+            onSaved = { if (_uiState.value.openPlaylistId == playlistId) onClosePlaylist() }
+        ) { playlistRepository.deletePlaylist(playlistId) > 0 }
     }
 
     /** Buka detail playlist: muat entrinya dan ikuti perubahannya. */
     fun onPlaylistClicked(playlistId: Long) {
+        storedPlaylistEntries = emptyList()
         _uiState.update { it.copy(openPlaylistId = playlistId, playlistEntries = emptyList()) }
         playlistEntriesJob?.cancel()
         playlistEntriesJob = viewModelScope.launch {
             playlistRepository.getPlaylistEntries(playlistId)
                 .catch { e -> _uiState.update { it.copy(error = e.message) } }
-                .collect { entries -> _uiState.update { it.copy(playlistEntries = entries) } }
+                .collect { entries ->
+                    storedPlaylistEntries = entries
+                    _uiState.update { it.copy(playlistEntries = entries) }
+                }
         }
     }
 
     fun onClosePlaylist() {
         playlistEntriesJob?.cancel()
         playlistEntriesJob = null
+        storedPlaylistEntries = emptyList()
         _uiState.update { it.copy(openPlaylistId = null, playlistEntries = emptyList()) }
     }
 
@@ -408,10 +430,10 @@ class HomeViewModel @Inject constructor(
     fun addPendingVideoToPlaylist(playlistId: Long) {
         val video = _uiState.value.pendingPlaylistVideo ?: return
         _uiState.update { it.copy(pendingPlaylistVideo = null) }
-        viewModelScope.launch {
-            playlistRepository.addVideoToPlaylist(playlistId, video.path)
-            exitSelectionMode()
-        }
+        writePlaylist(
+            noRowsMessage = R.string.library_result_playlist_missing,
+            onSaved = ::exitSelectionMode
+        ) { playlistRepository.addVideosToPlaylist(playlistId, listOf(video.path)) }
     }
 
     /** Dialog pemilih: buat playlist baru lalu langsung isi dengan video yang menunggu. */
@@ -420,15 +442,16 @@ class HomeViewModel @Inject constructor(
         val video = _uiState.value.pendingPlaylistVideo ?: return
         if (trimmed.isEmpty()) return
         _uiState.update { it.copy(pendingPlaylistVideo = null) }
-        viewModelScope.launch {
-            val newId = playlistRepository.createPlaylist(trimmed)
-            playlistRepository.addVideoToPlaylist(newId, video.path)
-            exitSelectionMode()
+        writePlaylist(onSaved = ::exitSelectionMode) {
+            playlistRepository.createPlaylistWithVideos(trimmed, listOf(video.path))
+            true
         }
     }
 
     fun removePlaylistEntry(entry: PlaylistEntry) {
-        viewModelScope.launch { playlistRepository.removeVideoFromPlaylist(entry.id) }
+        writePlaylist(noRowsMessage = R.string.library_result_entry_missing) {
+            playlistRepository.removeVideoFromPlaylist(entry.id) > 0
+        }
     }
 
     /** Geser entri saat drag reorder (state berubah seketika; simpan saat drag selesai). */
@@ -443,8 +466,63 @@ class HomeViewModel @Inject constructor(
 
     /** Drag selesai → tulis urutan baru ke database. */
     fun persistPlaylistEntryOrder() {
-        val entries = _uiState.value.playlistEntries
-        viewModelScope.launch { playlistRepository.reorderEntries(entries) }
+        val state = _uiState.value
+        val playlistId = state.openPlaylistId ?: return
+        val entries = state.playlistEntries
+        val entryIds = entries.map { it.id }
+        if (entryIds == storedPlaylistEntries.map { it.id }) return
+
+        viewModelScope.launch {
+            val result = libraryOperationOrNull { playlistRepository.reorderEntries(playlistId, entryIds) }
+            when (result) {
+                PlaylistOrderResult.SAVED -> libraryResults.send(R.string.library_result_success)
+                PlaylistOrderResult.UNCHANGED -> Unit
+                else -> {
+                    _uiState.update { current ->
+                        if (current.openPlaylistId == playlistId && current.playlistEntries == entries) {
+                            current.copy(playlistEntries = storedPlaylistEntries)
+                        } else {
+                            current
+                        }
+                    }
+                    libraryResults.send(
+                        if (result == PlaylistOrderResult.STALE) R.string.library_result_order_changed
+                        else R.string.library_result_failure
+                    )
+                }
+            }
+        }
+    }
+
+    private fun writePlaylist(
+        noRowsMessage: Int = R.string.library_result_failure,
+        onSaved: () -> Unit = {},
+        write: suspend () -> Boolean
+    ) {
+        viewModelScope.launch {
+            val message = when (libraryOperationOrNull(write)) {
+                true -> {
+                    onSaved()
+                    R.string.library_result_success
+                }
+                false -> noRowsMessage
+                null -> R.string.library_result_failure
+            }
+            libraryResults.send(message)
+        }
+    }
+
+    private suspend fun <T> libraryOperationOrNull(write: suspend () -> T): T? = try {
+        write()
+    } catch (error: SQLException) {
+        Log.w("HomeViewModel", "Library write failed (${error.javaClass.simpleName})")
+        null
+    } catch (error: IOException) {
+        Log.w("HomeViewModel", "Library write failed (${error.javaClass.simpleName})")
+        null
+    } catch (error: SecurityException) {
+        Log.w("HomeViewModel", "Library write failed (${error.javaClass.simpleName})")
+        null
     }
 
     /** Putar playlist dari entri tertentu (Play All = dari indeks 0). */
@@ -472,8 +550,12 @@ class HomeViewModel @Inject constructor(
 
     // ---- Aksi file: ganti nama, info, hapus (menu titik-tiga video) ----
 
-    /** Operasi yang menunggu persetujuan sistem; dijalankan ulang bila disetujui. */
-    private var pendingConsentRetry: (() -> Unit)? = null
+    private data class PendingMediaConsent(
+        val retry: () -> Unit,
+        val deniedMessage: Int
+    )
+
+    private var pendingMediaConsent: PendingMediaConsent? = null
 
     fun onRenameVideoRequested(video: VideoItem) {
         _uiState.update { it.copy(pendingFileAction = PendingFileAction.Rename(video)) }
@@ -493,21 +575,31 @@ class HomeViewModel @Inject constructor(
 
     /**
      * Konfirmasi dialog ganti nama. Ekstensi tidak pernah berubah;
-     * karakter yang dilarang nama file dibuang. Nama yang sama atau
-     * kosong setelah dibersihkan = tidak ada tindakan.
+     * karakter yang dilarang nama file dibuang. Nama yang sama tidak perlu ditulis.
      */
     fun confirmRenameVideo(newBaseName: String) {
         val action = _uiState.value.pendingFileAction as? PendingFileAction.Rename ?: return
         val video = action.video
-        val clean = newBaseName.trim()
+        val trimmed = newBaseName.trim()
+        val clean = trimmed
             .replace(Regex("[\\\\/:*?\"<>|]"), "")
             .trim()
         _uiState.update { it.copy(pendingFileAction = null) }
-        if (clean.isEmpty() || clean == video.name) return
+        if (clean.isEmpty()) {
+            viewModelScope.launch { libraryResults.send(R.string.library_result_invalid_name) }
+            return
+        }
+        val removedInvalidSymbols = clean != trimmed
+        if (clean == video.name) {
+            if (removedInvalidSymbols) {
+                viewModelScope.launch { libraryResults.send(R.string.library_rename_symbols_rejected) }
+            }
+            return
+        }
         val extension = video.fileName.substringAfterLast('.', "")
         val newDisplayName = if (extension.isEmpty()) clean else "$clean.$extension"
         val newPath = "${video.folderPath}/$newDisplayName"
-        performRename(video, newDisplayName, newPath, newTitle = clean, isRetry = false)
+        performRename(video, newDisplayName, newPath, clean, removedInvalidSymbols, isRetry = false)
     }
 
     private fun performRename(
@@ -515,35 +607,42 @@ class HomeViewModel @Inject constructor(
         newDisplayName: String,
         newPath: String,
         newTitle: String,
+        removedInvalidSymbols: Boolean,
         isRetry: Boolean
     ) {
         viewModelScope.launch {
-            when (val result = videoRepository.renameVideo(video.path, newDisplayName)) {
+            val result = libraryOperationOrNull { videoRepository.renameVideo(video.path, newDisplayName) }
+            when (result) {
                 MediaWriteResult.Success -> {
-                    // Data lokal mengikuti file: posisi tontonan pindah
-                    // ke id/path baru, entri playlist menunjuk path baru.
-                    val position = playbackRepository.getLastPosition(video.id)
-                    if (position > 0L) {
-                        playbackRepository.savePosition(
-                            FileUtils.generateVideoId(newPath), newPath, position,
-                            video.durationMs
+                    val updated = libraryOperationOrNull {
+                        val position = playbackRepository.getLastPosition(video.id)
+                        if (position > 0L) {
+                            playbackRepository.savePosition(
+                                FileUtils.generateVideoId(newPath), newPath, position,
+                                video.durationMs
+                            )
+                            playbackRepository.deletePosition(video.id)
+                        }
+                        playlistRepository.updateEntriesForRenamedVideo(video.path, newPath, newTitle)
+                    } != null
+                    val message = when {
+                        !updated -> R.string.library_result_metadata_partial
+                        removedInvalidSymbols -> R.string.library_rename_success_normalized
+                        else -> R.string.library_result_success
+                    }
+                    finishMediaWrite(message)
+                }
+                is MediaWriteResult.NeedsConsent -> {
+                    val launched = !isRetry && requestMediaConsent(
+                        result.intentSender, R.string.library_result_consent_denied
+                    ) {
+                        performRename(
+                            video, newDisplayName, newPath, newTitle, removedInvalidSymbols, isRetry = true
                         )
-                        playbackRepository.deletePosition(video.id)
                     }
-                    playlistRepository.updateEntriesForRenamedVideo(
-                        video.path, newPath, newTitle
-                    )
-                    exitSelectionMode()
-                    refreshPlaybackInfo()
-                    reloadAfterMediaWrite()
+                    if (!launched) libraryResults.send(R.string.library_result_failure)
                 }
-                is MediaWriteResult.NeedsConsent -> if (!isRetry) {
-                    pendingConsentRetry = {
-                        performRename(video, newDisplayName, newPath, newTitle, isRetry = true)
-                    }
-                    _uiState.update { it.copy(consentIntentSender = result.intentSender) }
-                }
-                MediaWriteResult.Failed -> Unit
+                else -> libraryResults.send(R.string.library_result_failure)
             }
         }
     }
@@ -558,22 +657,43 @@ class HomeViewModel @Inject constructor(
 
     private fun performDelete(video: VideoItem, isRetry: Boolean) {
         viewModelScope.launch {
-            when (val result = videoRepository.deleteVideo(video.path)) {
+            val result = libraryOperationOrNull { videoRepository.deleteVideo(video.path) }
+            when (result) {
                 MediaWriteResult.Success -> {
-                    // Bersihkan jejak lokal: riwayat posisi & entri playlist.
-                    playbackRepository.deletePosition(video.id)
-                    playlistRepository.removeAllEntriesForVideo(video.path)
-                    exitSelectionMode()
-                    refreshPlaybackInfo()
-                    reloadAfterMediaWrite()
+                    val cleaned = cleanDeletedVideo(video)
+                    finishMediaWrite(
+                        if (cleaned) R.string.library_result_success else R.string.library_result_metadata_partial
+                    )
                 }
-                is MediaWriteResult.NeedsConsent -> if (!isRetry) {
-                    pendingConsentRetry = { performDelete(video, isRetry = true) }
-                    _uiState.update { it.copy(consentIntentSender = result.intentSender) }
+                is MediaWriteResult.NeedsConsent -> {
+                    val launched = !isRetry && requestMediaConsent(
+                        result.intentSender, R.string.library_result_consent_denied
+                    ) { performDelete(video, isRetry = true) }
+                    if (!launched) libraryResults.send(R.string.library_result_failure)
                 }
-                MediaWriteResult.Failed -> Unit
+                else -> libraryResults.send(R.string.library_result_failure)
             }
         }
+    }
+
+    private suspend fun cleanDeletedVideo(video: VideoItem): Boolean {
+        val removedPosition = libraryOperationOrNull { playbackRepository.deletePosition(video.id) } != null
+        val removedEntries = libraryOperationOrNull { playlistRepository.removeAllEntriesForVideo(video.path) } != null
+        return removedPosition && removedEntries
+    }
+
+    private suspend fun finishMediaWrite(message: Int) {
+        exitSelectionMode()
+        refreshPlaybackInfo()
+        reloadAfterMediaWrite()
+        libraryResults.send(message)
+    }
+
+    private fun requestMediaConsent(sender: IntentSender, deniedMessage: Int, retry: () -> Unit): Boolean {
+        if (pendingMediaConsent != null) return false
+        pendingMediaConsent = PendingMediaConsent(retry, deniedMessage)
+        _uiState.update { it.copy(consentIntentSender = sender) }
+        return true
     }
 
     /** HomeScreen sudah meluncurkan dialog persetujuan sistem. */
@@ -583,9 +703,13 @@ class HomeViewModel @Inject constructor(
 
     /** Hasil dialog persetujuan sistem: ulangi operasi yang menunggu bila disetujui. */
     fun onConsentResult(granted: Boolean) {
-        val retry = pendingConsentRetry
-        pendingConsentRetry = null
-        if (granted) retry?.invoke()
+        val pending = pendingMediaConsent ?: return
+        pendingMediaConsent = null
+        if (granted) {
+            pending.retry()
+        } else {
+            viewModelScope.launch { libraryResults.send(pending.deniedMessage) }
+        }
     }
 
     // ---- Mode seleksi banyak video (permintaan Veo 2026-11-04) ----
@@ -674,8 +798,14 @@ class HomeViewModel @Inject constructor(
         val selected = orderedSelectedVideos()
         if (selected.isEmpty()) return
         viewModelScope.launch {
-            val playlistId = playlistRepository.createPlaylist(nextAutoPlaylistName())
-            selected.forEach { playlistRepository.addVideoToPlaylist(playlistId, it.path) }
+            val saved = libraryOperationOrNull {
+                playlistRepository.createPlaylistWithVideos(nextAutoPlaylistName(), selected.map { it.path })
+            } != null
+            if (!saved) {
+                libraryResults.send(R.string.library_result_failure)
+                return@launch
+            }
+            libraryResults.send(R.string.library_result_success)
             exitSelectionMode()
             _uiState.update {
                 it.copy(
@@ -717,10 +847,10 @@ class HomeViewModel @Inject constructor(
         val selected = orderedSelectedVideos()
         _uiState.update { it.copy(playlistPickerForSelection = false) }
         if (selected.isEmpty()) return
-        viewModelScope.launch {
-            selected.forEach { playlistRepository.addVideoToPlaylist(playlistId, it.path) }
-            exitSelectionMode()
-        }
+        writePlaylist(
+            noRowsMessage = R.string.library_result_playlist_missing,
+            onSaved = ::exitSelectionMode
+        ) { playlistRepository.addVideosToPlaylist(playlistId, selected.map { it.path }) }
     }
 
     /** Dialog pemilih: buat playlist baru lalu isi dengan seluruh pilihan. */
@@ -729,10 +859,9 @@ class HomeViewModel @Inject constructor(
         val selected = orderedSelectedVideos()
         if (trimmed.isEmpty() || selected.isEmpty()) return
         _uiState.update { it.copy(playlistPickerForSelection = false) }
-        viewModelScope.launch {
-            val newId = playlistRepository.createPlaylist(trimmed)
-            selected.forEach { playlistRepository.addVideoToPlaylist(newId, it.path) }
-            exitSelectionMode()
+        writePlaylist(onSaved = ::exitSelectionMode) {
+            playlistRepository.createPlaylistWithVideos(trimmed, selected.map { it.path })
+            true
         }
     }
 
@@ -776,50 +905,65 @@ class HomeViewModel @Inject constructor(
         val selected = orderedSelectedVideos()
         _uiState.update { it.copy(showDeleteSelectionConfirm = false) }
         if (selected.isEmpty()) return
-        performBatchDelete(selected, isRetry = false)
+        performBatchDelete(selected, total = selected.size, progress = BatchDeleteProgress(), isRetry = false)
     }
 
-    private fun performBatchDelete(videos: List<VideoItem>, isRetry: Boolean) {
+    private data class BatchDeleteProgress(
+        val deleted: Int = 0,
+        val metadataClean: Boolean = true
+    ) {
+        fun resultMessage(total: Int): Int = when {
+            deleted == total && metadataClean -> R.string.library_result_success
+            deleted == total -> R.string.library_result_metadata_partial
+            deleted > 0 -> R.string.library_result_delete_partial
+            else -> R.string.library_result_failure
+        }
+    }
+
+    private fun performBatchDelete(
+        videos: List<VideoItem>,
+        total: Int,
+        progress: BatchDeleteProgress,
+        isRetry: Boolean
+    ) {
         viewModelScope.launch {
-            val needsConsentPaths = mutableListOf<String>()
+            val needsConsent = mutableListOf<VideoItem>()
             var firstConsentSender: IntentSender? = null
-            var deletedAny = false
+            var deleted = progress.deleted
+            var metadataClean = progress.metadataClean
             for (video in videos) {
-                when (val result = videoRepository.deleteVideo(video.path)) {
+                when (val result = libraryOperationOrNull { videoRepository.deleteVideo(video.path) }) {
                     MediaWriteResult.Success -> {
-                        deletedAny = true
-                        playbackRepository.deletePosition(video.id)
-                        playlistRepository.removeAllEntriesForVideo(video.path)
+                        deleted++
+                        if (!cleanDeletedVideo(video)) metadataClean = false
                     }
                     is MediaWriteResult.NeedsConsent -> {
-                        needsConsentPaths += video.path
-                        if (firstConsentSender == null) {
-                            firstConsentSender = result.intentSender
-                        }
+                        needsConsent += video
+                        if (firstConsentSender == null) firstConsentSender = result.intentSender
                     }
-                    MediaWriteResult.Failed -> Unit
+                    else -> Unit
                 }
             }
-            if (needsConsentPaths.isNotEmpty() && !isRetry) {
-                // Satu dialog persetujuan sistem untuk semua file yang
-                // tertahan sekaligus (Android 11+); Android 10 memakai
-                // dialog milik file pertama yang tertahan.
-                val sender = videoRepository.createWriteConsentSender(needsConsentPaths)
-                    ?: firstConsentSender
-                if (sender != null) {
-                    val remaining = videos.filter { it.path in needsConsentPaths }
-                    pendingConsentRetry = { performBatchDelete(remaining, isRetry = true) }
-                    if (deletedAny) {
+            val updated = BatchDeleteProgress(deleted, metadataClean)
+            if (!isRetry && needsConsent.isNotEmpty()) {
+                // Android 10 uses the first file's pending permission request.
+                val sender = libraryOperationOrNull {
+                    videoRepository.createWriteConsentSender(needsConsent.map { it.path })
+                } ?: firstConsentSender
+                val deniedMessage = if (deleted > 0) R.string.library_result_delete_partial
+                    else R.string.library_result_consent_denied
+                if (sender != null && requestMediaConsent(sender, deniedMessage) {
+                        performBatchDelete(needsConsent, total, updated, isRetry = true)
+                    }
+                ) {
+                    if (deleted > progress.deleted) {
                         refreshPlaybackInfo()
                         reloadAfterMediaWrite()
                     }
-                    _uiState.update { it.copy(consentIntentSender = sender) }
                     return@launch
                 }
             }
-            exitSelectionMode()
-            refreshPlaybackInfo()
-            reloadAfterMediaWrite()
+            finishMediaWrite(updated.resultMessage(total))
         }
     }
 }

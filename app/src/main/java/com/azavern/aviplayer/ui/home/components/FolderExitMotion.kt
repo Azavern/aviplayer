@@ -3,6 +3,7 @@ package com.azavern.aviplayer.ui.home.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -12,17 +13,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-private val FolderCloseDistance = 96.dp
-private const val FolderCloseFraction = 0.25f
+private val DetailCloseDistance = 96.dp
+private const val DetailCloseFraction = 0.25f
 
 @Stable
-internal class FolderExitMotion(private val scope: CoroutineScope) {
+internal class DetailExitMotion(private val scope: CoroutineScope) {
     var pageWidth by mutableFloatStateOf(0f)
     var closing by mutableStateOf(false)
         private set
@@ -68,9 +75,33 @@ internal class FolderExitMotion(private val scope: CoroutineScope) {
     }
 }
 
+internal fun Modifier.detailExitBackdrop(motion: DetailExitMotion, background: Color): Modifier =
+    clearAndSetSemantics { hideFromAccessibility() }.drawWithContent {
+        val progress = motion.progress
+        if (progress > 0f) {
+            drawContent()
+            drawRect(background, alpha = 0.28f * (1f - progress))
+        }
+    }
+
 @Composable
-internal fun Modifier.swipeRightToCloseFolder(
-    motion: FolderExitMotion,
+internal fun Modifier.detailExitForeground(
+    motion: DetailExitMotion,
+    background: Color,
+    enabled: Boolean,
+    onClose: () -> Unit
+): Modifier = onSizeChanged { motion.pageWidth = it.width.toFloat() }
+    .swipeRightToCloseDetail(motion, enabled && !motion.closing, onClose)
+    .graphicsLayer {
+        val progress = motion.progress
+        translationX = progress * size.width
+        alpha = 1f - progress
+    }
+    .background(background)
+
+@Composable
+private fun Modifier.swipeRightToCloseDetail(
+    motion: DetailExitMotion,
     enabled: Boolean,
     onClose: () -> Unit
 ): Modifier {
@@ -81,7 +112,7 @@ internal fun Modifier.swipeRightToCloseFolder(
             onDragStart = { motion.startDrag() },
             onDragCancel = motion::restore,
             onDragEnd = {
-                val threshold = minOf(FolderCloseDistance.toPx(), motion.pageWidth * FolderCloseFraction)
+                val threshold = minOf(DetailCloseDistance.toPx(), motion.pageWidth * DetailCloseFraction)
                 if (threshold > 0 && motion.progress * motion.pageWidth >= threshold) {
                     close()
                 } else {

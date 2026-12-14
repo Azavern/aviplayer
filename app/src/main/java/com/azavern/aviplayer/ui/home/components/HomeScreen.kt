@@ -8,7 +8,6 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.ime
@@ -55,14 +54,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -94,6 +91,13 @@ fun HomeScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    LaunchedEffect(viewModel, context) {
+        var activeToast: Toast? = null
+        viewModel.libraryResultMessages.collect { message ->
+            activeToast?.cancel()
+            activeToast = Toast.makeText(context, message, Toast.LENGTH_SHORT).also { it.show() }
+        }
+    }
     LaunchedEffect(uiState.folderGridLayoutSaveFailed) {
         if (uiState.folderGridLayoutSaveFailed) {
             Toast.makeText(context, R.string.home_folder_view_save_failed, Toast.LENGTH_SHORT).show()
@@ -136,9 +140,13 @@ fun HomeScreen(
     val playlistListState = rememberLazyListState()
     val playlistDetailState = key(uiState.openPlaylistId) { rememberLazyListState() }
     val openPlaylist = uiState.playlists.firstOrNull { it.id == uiState.openPlaylistId }
+    val playlistDetailOpen = uiState.activeTab == HomeTab.PLAYLIST && openPlaylist != null
+    val detailOpen = folderDetailOpen || playlistDetailOpen
     val coroutineScope = rememberCoroutineScope()
-    val folderExit = remember(activeFolder?.path, coroutineScope) { FolderExitMotion(coroutineScope) }
+    val folderExit = remember(activeFolder?.path, coroutineScope) { DetailExitMotion(coroutineScope) }
+    val playlistExit = remember(openPlaylist?.id, coroutineScope) { DetailExitMotion(coroutineScope) }
     val closeFolder = { folderExit.close(viewModel::onCloseFolder) }
+    val closePlaylist = { playlistExit.close(viewModel::onClosePlaylist) }
     val showScrollTopButton by remember(activeListState) {
         derivedStateOf { activeListState.firstVisibleItemIndex > 2 }
     }
@@ -168,7 +176,7 @@ fun HomeScreen(
         animationSpec = tween(HomeBarStyle.slideMs),
         label = "homeBarSlide"
     )
-    val showNav = !folderDetailOpen && !uiState.selectionMode
+    val showNav = !detailOpen && !uiState.selectionMode
     val miniPath = uiState.lastPlayedPath.takeIf {
         uiState.hasPermission && !uiState.miniBarDismissed && !uiState.selectionMode
     }
@@ -182,9 +190,12 @@ fun HomeScreen(
         HomeBarStyle.contentReserve(maxOf(estimatedHeight, with(density) { measuredBarsHeight.toDp() }))
     }
 
-    BackHandler(enabled = uiState.selectionMode || folderDetailOpen) {
-        if (uiState.selectionMode) viewModel.exitSelectionMode()
-        else closeFolder()
+    BackHandler(enabled = uiState.selectionMode || detailOpen) {
+        when {
+            uiState.selectionMode -> viewModel.exitSelectionMode()
+            folderDetailOpen -> closeFolder()
+            else -> closePlaylist()
+        }
     }
 
     val background = MaterialTheme.colorScheme.background
@@ -258,7 +269,7 @@ fun HomeScreen(
                 state = pager,
                 modifier = Modifier.fillMaxSize().nestedScroll(barScroll),
                 userScrollEnabled = uiState.hasPermission && !uiState.selectionMode &&
-                    !folderDetailOpen && !keyboardVisible
+                    !detailOpen && !keyboardVisible
             ) { page ->
                 val tab = HomeTab.entries[page]
                 val pageActive = tab == uiState.activeTab && !pager.isScrollInProgress
@@ -269,14 +280,7 @@ fun HomeScreen(
                         val folder = activeFolder.takeIf { tab == HomeTab.FOLDER }
                         if (tab == HomeTab.FOLDER) {
                             val gridModifier = if (folder != null) {
-                                Modifier.clearAndSetSemantics { hideFromAccessibility() }
-                                    .drawWithContent {
-                                        val progress = folderExit.progress
-                                        if (progress > 0f) {
-                                            drawContent()
-                                            drawRect(background, alpha = 0.28f * (1f - progress))
-                                        }
-                                    }
+                                Modifier.detailExitBackdrop(folderExit, background)
                             } else Modifier
                             PullToRefreshBox(
                                 isRefreshing = uiState.isFolderGridRefreshing,
@@ -308,18 +312,12 @@ fun HomeScreen(
                             val listPadding = bottomBarPadding +
                                 if (mayShowScrollToTop) HomeBarStyle.fabReserve else 0.dp
                             val detailModifier = if (folder != null) {
-                                Modifier.onSizeChanged { folderExit.pageWidth = it.width.toFloat() }
-                                    .swipeRightToCloseFolder(
-                                        motion = folderExit,
-                                        enabled = pageActive && !uiState.selectionMode && !folderExit.closing,
-                                        onClose = closeFolder
-                                    )
-                                    .graphicsLayer {
-                                        val progress = folderExit.progress
-                                        translationX = progress * size.width
-                                        alpha = 1f - progress
-                                    }
-                                    .background(background)
+                                Modifier.detailExitForeground(
+                                    motion = folderExit,
+                                    background = background,
+                                    enabled = pageActive && !uiState.selectionMode,
+                                    onClose = closeFolder
+                                )
                             } else Modifier
                             Column(modifier = Modifier.fillMaxSize().then(detailModifier)) {
                                 if (tab == HomeTab.VIDEO) {
@@ -363,12 +361,29 @@ fun HomeScreen(
                             }
                         }
                     }
-                    HomeTab.PLAYLIST -> {
+                    HomeTab.PLAYLIST -> Box(Modifier.fillMaxSize()) {
+                        val listModifier = if (openPlaylist != null) {
+                            Modifier.detailExitBackdrop(playlistExit, background)
+                        } else Modifier
+                        PlaylistScreen(
+                            playlists = uiState.playlists,
+                            onPlaylistClick = { if (pageActive) viewModel.onPlaylistClicked(it) },
+                            onCreatePlaylist = viewModel::createPlaylist,
+                            onRenamePlaylist = viewModel::renamePlaylist,
+                            onDeletePlaylist = viewModel::deletePlaylist,
+                            listState = playlistListState,
+                            bottomBarPadding = if (openPlaylist == null) bottomBarPadding else
+                                HomeBarStyle.contentReserve(
+                                    HomeBarStyle.minimumBarsHeight(if (showMini) 2 else 1)
+                                ),
+                            interactive = openPlaylist == null,
+                            modifier = listModifier
+                        )
                         if (openPlaylist != null) {
                             PlaylistDetailScreen(
                                 playlist = openPlaylist,
                                 entries = uiState.playlistEntries,
-                                onBack = viewModel::onClosePlaylist,
+                                onBack = closePlaylist,
                                 onPlayAll = {
                                     uiState.playlistEntries.firstOrNull()?.let(viewModel::onPlayPlaylist)
                                 },
@@ -377,17 +392,13 @@ fun HomeScreen(
                                 onMoveEntry = viewModel::movePlaylistEntry,
                                 onReorderFinished = viewModel::persistPlaylistEntryOrder,
                                 listState = playlistDetailState,
-                                bottomContentPadding = bottomBarPadding
-                            )
-                        } else {
-                            PlaylistScreen(
-                                playlists = uiState.playlists,
-                                onPlaylistClick = viewModel::onPlaylistClicked,
-                                onCreatePlaylist = viewModel::createPlaylist,
-                                onRenamePlaylist = viewModel::renamePlaylist,
-                                onDeletePlaylist = viewModel::deletePlaylist,
-                                listState = playlistListState,
-                                bottomBarPadding = bottomBarPadding
+                                bottomContentPadding = bottomBarPadding,
+                                modifier = Modifier.detailExitForeground(
+                                    motion = playlistExit,
+                                    background = background,
+                                    enabled = pageActive,
+                                    onClose = closePlaylist
+                                )
                             )
                         }
                     }

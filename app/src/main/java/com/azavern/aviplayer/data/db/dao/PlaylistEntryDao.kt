@@ -3,7 +3,6 @@ package com.azavern.aviplayer.data.db.dao
 import androidx.room3.Dao
 import androidx.room3.Insert
 import androidx.room3.Query
-import androidx.room3.Transaction
 import com.azavern.aviplayer.data.db.entity.PlaylistEntryEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -12,10 +11,16 @@ import kotlinx.coroutines.flow.Flow
 interface PlaylistEntryDao {
 
     @Insert
-    suspend fun insert(entity: PlaylistEntryEntity): Long
+    suspend fun insert(entries: List<PlaylistEntryEntity>)
+
+    @Query("SELECT COALESCE(MAX(orderIndex), -1) + 1 FROM playlist_entries WHERE playlistId = :playlistId")
+    suspend fun nextOrderIndex(playlistId: Long): Int
+
+    @Query("SELECT id FROM playlist_entries WHERE playlistId = :playlistId ORDER BY orderIndex, id")
+    suspend fun getOrderedEntryIds(playlistId: Long): List<Long>
 
     /** Entri satu playlist sesuai urutan tampilnya. */
-    @Query("SELECT * FROM playlist_entries WHERE playlistId = :playlistId ORDER BY orderIndex ASC")
+    @Query("SELECT * FROM playlist_entries WHERE playlistId = :playlistId ORDER BY orderIndex, id")
     fun getByPlaylist(playlistId: Long): Flow<List<PlaylistEntryEntity>>
 
     /** Semua entri semua playlist — untuk ringkasan PlaylistInfo. */
@@ -23,7 +28,7 @@ interface PlaylistEntryDao {
     fun getAll(): Flow<List<PlaylistEntryEntity>>
 
     @Query("DELETE FROM playlist_entries WHERE id = :entryId")
-    suspend fun deleteById(entryId: Long)
+    suspend fun deleteById(entryId: Long): Int
 
     /** Keluarkan semua entri yang menunjuk file ini (file dihapus dari perangkat). */
     @Query("DELETE FROM playlist_entries WHERE videoPath = :videoPath")
@@ -38,10 +43,4 @@ interface PlaylistEntryDao {
 
     @Query("UPDATE playlist_entries SET orderIndex = :orderIndex WHERE id = :entryId")
     suspend fun updateOrderIndex(entryId: Long, orderIndex: Int)
-
-    /** Tulis ulang urutan satu playlist dalam satu transaksi. */
-    @Transaction
-    suspend fun reorder(entries: List<PlaylistEntryEntity>) {
-        entries.forEach { entry -> updateOrderIndex(entry.id, entry.orderIndex) }
-    }
 }

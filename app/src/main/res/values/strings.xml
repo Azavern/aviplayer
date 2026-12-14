@@ -51,6 +51,18 @@
     <string name="whitelist_video_count">%1$d video</string>
     <string name="home_scroll_top">Kembali ke atas</string>
     <string name="playlist_add_to">Tambah ke Playlist</string>
+    <string name="library_result_success">Berhasil</string>
+    <string name="library_result_failure">Gagal</string>
+    <string name="library_result_invalid_name">Gagal: nama file tidak valid</string>
+    <string name="library_rename_success_normalized">Berhasil. Simbol tidak valid dibuang.</string>
+    <string name="library_rename_symbols_rejected">Simbol tidak valid dibuang. Nama tetap sama.</string>
+    <string name="library_result_consent_denied">Gagal: izin tulis tidak diberikan</string>
+    <string name="library_result_playlist_missing">Gagal: playlist sudah tidak ada</string>
+    <string name="library_result_entry_missing">Gagal: entri sudah tidak ada</string>
+    <string name="library_result_order_changed">Gagal: isi playlist sudah berubah</string>
+    <string name="library_result_delete_partial">Gagal: hanya sebagian file terhapus</string>
+    <string name="library_result_metadata_partial">Gagal: data terkait belum tuntas diperbarui</string>
+
     <string name="playlist_create_title">Playlist Baru</string>
     <string name="playlist_name_hint">Nama playlist</string>
     <string name="playlist_create_action">Buat</string>

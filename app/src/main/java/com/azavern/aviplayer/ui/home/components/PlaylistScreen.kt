@@ -67,6 +67,7 @@ fun PlaylistScreen(
     onDeletePlaylist: (Long) -> Unit,
     listState: LazyListState,
     bottomBarPadding: Dp,
+    interactive: Boolean,
     modifier: Modifier = Modifier
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
@@ -106,11 +107,13 @@ fun PlaylistScreen(
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 state = listState,
+                userScrollEnabled = interactive,
                 contentPadding = PaddingValues(bottom = bottomBarPadding + HomeBarStyle.fabReserve)
             ) {
                 items(playlists, key = { it.id }) { playlist ->
                     PlaylistCard(
                         playlist = playlist,
+                        interactive = interactive,
                         onClick = { onPlaylistClick(playlist.id) },
                         onRename = { renaming = playlist },
                         onDelete = { deleting = playlist }
@@ -120,7 +123,7 @@ fun PlaylistScreen(
         }
 
         FloatingActionButton(
-            onClick = { showCreateDialog = true },
+            onClick = { if (interactive) showCreateDialog = true },
             shape = HomeBarStyle.shape,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -184,6 +187,7 @@ fun PlaylistScreen(
 @Composable
 private fun PlaylistCard(
     playlist: PlaylistInfo,
+    interactive: Boolean,
     onClick: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit
@@ -193,7 +197,7 @@ private fun PlaylistCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(enabled = interactive, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -247,11 +251,11 @@ private fun PlaylistCard(
             )
         }
         Box {
-            IconButton(onClick = { menuExpanded = true }) {
+            IconButton(onClick = { menuExpanded = true }, enabled = interactive) {
                 Icon(Icons.Filled.MoreVert, contentDescription = null)
             }
             DropdownMenu(
-                expanded = menuExpanded,
+                expanded = interactive && menuExpanded,
                 onDismissRequest = { menuExpanded = false }
             ) {
                 DropdownMenuItem(

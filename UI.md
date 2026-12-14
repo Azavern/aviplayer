@@ -281,6 +281,14 @@ Beranda tampil **portrait** (⚠PT-22). Latar layar = Background.
 - Muncul di atas konten saat diaktifkan dan menyaring daftar berdasarkan **nama file** seiring pengetikan.
 - Hasil kosong memakai keadaan kosong pencarian (§10.1).
 
+### 3.4 Umpan balik operasi pustaka
+
+- Toast teks singkat mengikuti tampilan dan aksesibilitas sistem Android. Sukses tulis menampilkan **Berhasil**. Kegagalan menampilkan **Gagal** dan menyertakan alasan pendek bila diketahui.
+- Berlaku untuk ganti nama dan hapus video, hapus massal, buat/ganti nama/hapus playlist, tambah atau keluarkan video, simpan urutan, serta Putar dari mode pilih yang otomatis menyimpan playlist.
+- Hapus massal menunggu hasil izin sistem jika diperlukan. Jika hanya sebagian file terhapus atau data terkait gagal diperbarui, toast menampilkan **Gagal** dengan alasan sesuai hasil.
+- Jika ganti nama membuang simbol yang tidak valid, toast menjelaskan perubahan tersebut, termasuk ketika nama bersih sama dengan nama sebelumnya. Nama yang kosong sesudah disaring gagal dan file tetap utuh.
+- Membuka layar, mencari, membuka informasi, memilih item, atau membatalkan dialog sebelum operasi tulis tidak memunculkan toast hasil.
+
 ---
 
 ## 4. Tab Video (Daftar Video)
@@ -354,7 +362,8 @@ Daftar vertikal kartu: Surface, radius LG 20dp, bayangan MD, padding 20dp, jarak
 - Kosong: keadaan kosong dengan ilustrasi (§10.1).
 
 ### 6.2 Detail playlist
-- Layar di dalam Beranda (bukan layar terpisah di luar Beranda).
+- Detail dibuka di tab Daftar Putar. Navbar disembunyikan dan geser horizontal antar-tab dinonaktifkan.
+- Geser ke kanan untuk menggeser dan memudarkan detail sambil menampakkan daftar playlist. Tarikan pendek atau batal mengembalikan detail. Tombol kembali di header dan tombol Kembali sistem juga kembali ke daftar playlist.
 - **Bilah atas**: tombol kembali, nama playlist (H3), tombol edit nama.
 - **Daftar entri** datar dengan **handle seret** untuk mengubah urutan.
 - **Bawah**: tombol **Play All** (utama: isian aksen) dan **Shuffle** (sekunder: Surface + bayangan SM) (⚠PT-24).

@@ -1,19 +1,23 @@
 package com.azavern.aviplayer.data.repository
 
+import androidx.room3.withWriteTransaction
+import com.azavern.aviplayer.data.db.AppDatabase
 import com.azavern.aviplayer.data.db.dao.PlaylistDao
 import com.azavern.aviplayer.data.db.dao.PlaylistEntryDao
 import com.azavern.aviplayer.data.db.entity.PlaylistEntity
 import com.azavern.aviplayer.data.db.entity.PlaylistEntryEntity
 import com.azavern.aviplayer.data.model.PlaylistEntry
 import com.azavern.aviplayer.data.model.PlaylistInfo
+import com.azavern.aviplayer.data.model.VideoItem
 import com.azavern.aviplayer.data.source.FileScannerDataSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
+
+enum class PlaylistOrderResult { SAVED, UNCHANGED, STALE }
 
 /**
  * Manajemen playlist manual (Blueprint Bagian 7 & Milestone 10).
@@ -24,7 +28,8 @@ import javax.inject.Inject
 class PlaylistRepository @Inject constructor(
     private val playlistDao: PlaylistDao,
     private val entryDao: PlaylistEntryDao,
-    private val fileScanner: FileScannerDataSource
+    private val fileScanner: FileScannerDataSource,
+    private val database: AppDatabase
 ) {
 
     suspend fun createPlaylist(name: String): Long = playlistDao.insert(
@@ -55,24 +60,37 @@ class PlaylistRepository @Inject constructor(
         }
     }
 
-    /**
-     * Tambah video ke akhir playlist. Judul/durasi dibaca dari
-     * MediaStore; bila video tidak ditemukan (mis. izin dicabut),
-     * judul diturunkan dari nama file dan durasi 0.
-     */
-    suspend fun addVideoToPlaylist(playlistId: Long, videoPath: String) {
-        val video = withContext(Dispatchers.IO) { fileScanner.getVideoByPath(videoPath) }
-        val currentCount = countEntries(playlistId)
-        entryDao.insert(
+    suspend fun addVideosToPlaylist(playlistId: Long, videoPaths: List<String>): Boolean {
+        val entries = prepareEntries(videoPaths)
+        return database.withWriteTransaction {
+            if (!playlistDao.exists(playlistId)) return@withWriteTransaction false
+            appendEntries(playlistId, entries)
+            true
+        }
+    }
+
+    suspend fun createPlaylistWithVideos(name: String, videoPaths: List<String>) {
+        val entries = prepareEntries(videoPaths)
+        database.withWriteTransaction { appendEntries(createPlaylist(name), entries) }
+    }
+
+    // Resolve media metadata before taking Room's writer connection.
+    private suspend fun prepareEntries(videoPaths: List<String>): List<Pair<String, VideoItem?>> =
+        withContext(Dispatchers.IO) {
+            videoPaths.map { path -> path to fileScanner.getVideoByPath(path) }
+        }
+
+    private suspend fun appendEntries(playlistId: Long, entries: List<Pair<String, VideoItem?>>) {
+        val firstIndex = entryDao.nextOrderIndex(playlistId)
+        entryDao.insert(entries.mapIndexed { index, (path, video) ->
             PlaylistEntryEntity(
                 playlistId = playlistId,
-                videoPath = videoPath,
-                videoTitle = video?.name
-                    ?: videoPath.substringAfterLast('/').substringBeforeLast('.'),
+                videoPath = path,
+                videoTitle = video?.name ?: path.substringAfterLast('/').substringBeforeLast('.'),
                 durationMs = video?.durationMs ?: 0L,
-                orderIndex = currentCount
+                orderIndex = firstIndex + index
             )
-        )
+        })
     }
 
     suspend fun removeVideoFromPlaylist(entryId: Long) = entryDao.deleteById(entryId)
@@ -90,25 +108,19 @@ class PlaylistRepository @Inject constructor(
             entries.map { it.toDomain() }
         }
 
-    /** Simpan urutan baru (urutannya = urutan list yang diberikan). */
-    suspend fun reorderEntries(entries: List<PlaylistEntry>) {
-        entryDao.reorder(
-            entries.mapIndexed { index, entry ->
-                PlaylistEntryEntity(
-                    id = entry.id,
-                    playlistId = entry.playlistId,
-                    videoPath = entry.videoPath,
-                    videoTitle = entry.videoTitle,
-                    durationMs = entry.durationMs,
-                    orderIndex = index
-                )
+    suspend fun reorderEntries(playlistId: Long, entryIds: List<Long>): PlaylistOrderResult =
+        database.withWriteTransaction {
+            val storedIds = entryDao.getOrderedEntryIds(playlistId)
+            when {
+                storedIds == entryIds -> PlaylistOrderResult.UNCHANGED
+                storedIds.size != entryIds.size || storedIds.toSet() != entryIds.toSet() ->
+                    PlaylistOrderResult.STALE
+                else -> {
+                    entryIds.forEachIndexed { index, id -> entryDao.updateOrderIndex(id, index) }
+                    PlaylistOrderResult.SAVED
+                }
             }
-        )
-    }
-
-    /** Jumlah entri saat ini — emisi pertama Flow DAO sudah cukup. */
-    private suspend fun countEntries(playlistId: Long): Int =
-        entryDao.getByPlaylist(playlistId).first().size
+        }
 
     private fun PlaylistEntryEntity.toDomain(): PlaylistEntry = PlaylistEntry(
         id = id,
