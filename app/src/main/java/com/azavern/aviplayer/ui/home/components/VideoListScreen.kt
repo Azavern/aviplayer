@@ -20,15 +20,24 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import com.azavern.aviplayer.R
 import com.azavern.aviplayer.data.model.FolderItem
 import com.azavern.aviplayer.data.model.VideoItem
+import kotlin.math.roundToInt
 
 /**
  * Daftar yang dipakai tab Video dan detail di tab Folder. Detail folder
@@ -130,9 +139,25 @@ fun VideoListScreen(
                 }
             }
             else -> {
+                var viewport by remember { mutableStateOf(IntRect.Zero) }
+                val density = LocalDensity.current
+                val bottomReserve = with(density) { bottomContentPadding.roundToPx() }
+                val minimumMenuHeight = with(density) { 64.dp.roundToPx() }
+                val menuViewport = if (viewport.height - bottomReserve >= minimumMenuHeight) {
+                    viewport.copy(bottom = viewport.bottom - bottomReserve)
+                } else viewport
+
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().onGloballyPositioned { coordinates ->
+                        val bounds = coordinates.boundsInWindow()
+                        viewport = IntRect(
+                            bounds.left.roundToInt(),
+                            bounds.top.roundToInt(),
+                            bounds.right.roundToInt(),
+                            bounds.bottom.roundToInt()
+                        )
+                    },
                     contentPadding = PaddingValues(bottom = bottomContentPadding)
                 ) {
                     items(items = videos, key = { it.id }) { video ->
@@ -152,6 +177,7 @@ fun VideoListScreen(
                             selectionMode = selectionMode,
                             selectionIndex = selectedVideoIds.indexOf(video.id)
                                 .takeIf { it >= 0 }?.plus(1),
+                            menuViewport = menuViewport,
                             onVideoClick = onVideoClick,
                             onPlayClick = onPlayClick,
                             onLongPress = onLongPress,

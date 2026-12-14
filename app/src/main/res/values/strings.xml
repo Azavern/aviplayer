@@ -152,6 +152,7 @@
     <string name="home_permission_button">Izinkan Akses</string>
     <string name="home_video_count">%1$d video</string>
     <string name="home_close_folder">Tutup folder</string>
+    <string name="home_video_actions">Aksi untuk %1$s</string>
     <string name="home_action_play">Putar</string>
     <string name="home_action_rename">Ganti Nama</string>
     <string name="home_action_info">Informasi File</string>

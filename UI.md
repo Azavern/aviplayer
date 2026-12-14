@@ -307,10 +307,12 @@ Daftar vertikal; satu item per baris; item **datar** (tanpa bayangan), jarak ant
 | Chip folder | Di bawah nama; ikon folder 16dp + nama folder; gaya chip *tonal*; teks Text Secondary 13sp; radius SM 10dp |
 | Ukuran file | Kanan bawah item; Body Small 13sp, Text Secondary; format lokal Indonesia, mis. "215,94 MB", "1,2 GB" (⚠PT-03) |
 | Menu `⋮` | Di kanan item; ikon 24dp; area sentuh 48×48dp |
-| Interaksi | Ketuk item → putar; tekan lama atau ketuk `⋮` → menu; **ripple** saat ditekan |
+| Interaksi | Ketuk item untuk memutar, tekan lama untuk memilih, atau ketuk `⋮` untuk membuka menu |
 
 ### 4.2 Menu `⋮` per item
-Butir menu: **Ganti Nama**, **Properti**, **Tambah ke Playlist**, **Hapus dari Daftar**. Menu: Surface, radius MD 14dp, bayangan LG, gerak §2.9. Bentuk dialog beberapa butir masih terbuka (⚠PT-20).
+Menu menempel pada tombol titik tiga dan menyorot baris video selama terbuka. Menu dapat muncul di atas atau di bawah tombol sesuai ruang di antara header dan bilah bawah. Isinya bisa digulir saat ruang terbatas.
+
+**Putar** tampil sebagai aksi utama. Di bawahnya ada **Pilih**, **Tambah ke Playlist**, **Ganti Nama**, dan **Informasi File**. **Hapus** terpisah sebagai aksi destruktif dan membuka konfirmasi yang menyebut nama file. Semua aksi memakai ikon dan label.
 
 **Informasi File** tampil sebagai dialog tengah. Label berada di kolom kiri dan nilai di kanan. Nama file dan lokasi tampil utuh dengan pembungkusan baris. Isi tabel dapat digulir dalam tinggi terbatas, sementara tombol **Tutup** tetap di luar guliran. Resolusi, lokasi, dan tanggal yang tidak tersedia ditandai di tabel.
 

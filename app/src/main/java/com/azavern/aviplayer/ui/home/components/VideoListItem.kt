@@ -19,12 +19,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,12 +38,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.azavern.aviplayer.R
 import com.azavern.aviplayer.ui.theme.withInter
-import com.azavern.aviplayer.ui.theme.withManrope
 import com.azavern.aviplayer.ui.theme.withTabularNumbers
 import com.azavern.aviplayer.data.model.VideoItem
 import com.azavern.aviplayer.utils.FileUtils
@@ -76,6 +73,7 @@ fun VideoListItem(
     isLastPlayed: Boolean,
     selectionMode: Boolean,
     selectionIndex: Int?,
+    menuViewport: IntRect,
     onVideoClick: (VideoItem) -> Unit,
     onPlayClick: (VideoItem) -> Unit,
     onLongPress: (VideoItem) -> Unit,
@@ -88,17 +86,18 @@ fun VideoListItem(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val isSelected = selectionIndex != null
+    val colors = MaterialTheme.colorScheme
+    val menuHighlight = RoundedCornerShape(12.dp)
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if (isSelected) {
-                    Modifier.background(
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
-                    )
-                } else {
-                    Modifier
+                when {
+                    menuExpanded -> Modifier.background(colors.surfaceVariant, menuHighlight)
+                        .border(1.dp, colors.onSurfaceVariant.copy(alpha = 0.55f), menuHighlight)
+                    isSelected -> Modifier.background(colors.primary.copy(alpha = 0.08f))
+                    else -> Modifier
                 }
             )
             .combinedClickable(
@@ -217,60 +216,22 @@ fun VideoListItem(
         }
 
         Box {
-            IconButton(onClick = { menuExpanded = true }) {
-                Icon(Icons.Filled.MoreVert, contentDescription = null)
+            IconButton(onClick = { menuExpanded = true }, enabled = menuViewport.height > 0) {
+                Icon(
+                    Icons.Filled.MoreVert,
+                    contentDescription = stringResource(R.string.home_video_actions, video.name)
+                )
             }
-            DropdownMenu(
-                expanded = menuExpanded,
-                onDismissRequest = { menuExpanded = false }
-            ) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.home_action_play), style = LocalTextStyle.current.withManrope()) },
-                    onClick = {
-                        menuExpanded = false
-                        onPlayClick(video)
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.home_action_select), style = LocalTextStyle.current.withManrope()) },
-                    onClick = {
-                        menuExpanded = false
-                        onSelectClick(video)
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.playlist_add_to), style = LocalTextStyle.current.withManrope()) },
-                    onClick = {
-                        menuExpanded = false
-                        onAddToPlaylistClick(video)
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.home_action_rename), style = LocalTextStyle.current.withManrope()) },
-                    onClick = {
-                        menuExpanded = false
-                        onRenameClick(video)
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.home_action_info), style = LocalTextStyle.current.withManrope()) },
-                    onClick = {
-                        menuExpanded = false
-                        onInfoClick(video)
-                    }
-                )
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = stringResource(R.string.home_action_delete),
-                            style = LocalTextStyle.current.withManrope(),
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    },
-                    onClick = {
-                        menuExpanded = false
-                        onDeleteClick(video)
-                    }
+            if (menuExpanded) {
+                VideoItemMenu(
+                    viewport = menuViewport,
+                    onDismiss = { menuExpanded = false },
+                    onPlay = { onPlayClick(video) },
+                    onSelect = { onSelectClick(video) },
+                    onAddToPlaylist = { onAddToPlaylistClick(video) },
+                    onRename = { onRenameClick(video) },
+                    onInfo = { onInfoClick(video) },
+                    onDelete = { onDeleteClick(video) }
                 )
             }
         }
