@@ -14,6 +14,7 @@ import com.azavern.aviplayer.data.model.AudioLevel
 import com.azavern.aviplayer.data.model.ThemeConfig
 import com.azavern.aviplayer.data.model.ThemeMode
 import com.azavern.aviplayer.data.model.ThemePalette
+import com.azavern.aviplayer.data.model.TitleConfig
 import com.azavern.aviplayer.utils.Constants
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -81,44 +82,26 @@ class PreferenceDataSource @Inject constructor(
 
     // ---- Judul player (Milestone 7) ----
 
-    fun getTitleFontSize(): Flow<Float> = dataStore.data.map { prefs ->
-        prefs[KEY_TITLE_FONT_SIZE] ?: 14f
+    fun getTitleConfig(): Flow<TitleConfig> = dataStore.data.map { prefs ->
+        val defaults = TitleConfig.Default
+        TitleConfig(
+            fontSizeSp = prefs[KEY_TITLE_FONT_SIZE] ?: defaults.fontSizeSp,
+            maxLines = prefs[KEY_TITLE_MAX_LINES] ?: defaults.maxLines,
+            color = prefs[KEY_TITLE_COLOR] ?: defaults.color,
+            isBold = prefs[KEY_TITLE_BOLD] ?: defaults.isBold,
+            marqueeEnabled = prefs[KEY_TITLE_MARQUEE] ?: defaults.marqueeEnabled
+        ).normalized()
     }
 
-    suspend fun setTitleFontSize(sizeSp: Float) {
-        dataStore.edit { it[KEY_TITLE_FONT_SIZE] = sizeSp }
-    }
-
-    fun getTitleMaxLines(): Flow<Int> = dataStore.data.map { prefs ->
-        prefs[KEY_TITLE_MAX_LINES] ?: 1
-    }
-
-    suspend fun setTitleMaxLines(maxLines: Int) {
-        dataStore.edit { it[KEY_TITLE_MAX_LINES] = maxLines }
-    }
-
-    fun getTitleColor(): Flow<Long> = dataStore.data.map { prefs ->
-        prefs[KEY_TITLE_COLOR] ?: 0xFFFFFFFFL
-    }
-
-    suspend fun setTitleColor(color: Long) {
-        dataStore.edit { it[KEY_TITLE_COLOR] = color }
-    }
-
-    fun getTitleBold(): Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[KEY_TITLE_BOLD] ?: false
-    }
-
-    suspend fun setTitleBold(bold: Boolean) {
-        dataStore.edit { it[KEY_TITLE_BOLD] = bold }
-    }
-
-    fun getTitleMarquee(): Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[KEY_TITLE_MARQUEE] ?: true
-    }
-
-    suspend fun setTitleMarquee(enabled: Boolean) {
-        dataStore.edit { it[KEY_TITLE_MARQUEE] = enabled }
+    suspend fun updateTitleConfig(config: TitleConfig) {
+        val value = config.normalized()
+        dataStore.edit { prefs ->
+            prefs[KEY_TITLE_FONT_SIZE] = value.fontSizeSp
+            prefs[KEY_TITLE_MAX_LINES] = value.maxLines
+            prefs[KEY_TITLE_COLOR] = value.color
+            prefs[KEY_TITLE_BOLD] = value.isBold
+            prefs[KEY_TITLE_MARQUEE] = value.marqueeEnabled
+        }
     }
 
     // ---- Visibilitas folder (Milestone 9) ----

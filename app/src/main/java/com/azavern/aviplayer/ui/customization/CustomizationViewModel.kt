@@ -10,6 +10,7 @@ import com.azavern.aviplayer.data.model.FolderVisibilityConfig
 import com.azavern.aviplayer.data.model.ThemeConfig
 import com.azavern.aviplayer.data.model.TitleConfig
 import com.azavern.aviplayer.data.repository.FolderRepository
+import com.azavern.aviplayer.data.repository.PlaybackRepository
 import com.azavern.aviplayer.data.repository.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
@@ -31,6 +32,7 @@ import javax.inject.Inject
 class CustomizationViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val folderRepository: FolderRepository,
+    private val playbackRepository: PlaybackRepository,
     private val audio: AppAudioManager
 ) : ViewModel() {
 
@@ -48,6 +50,10 @@ class CustomizationViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(CustomizationUiState())
     val uiState: StateFlow<CustomizationUiState> = _uiState.asStateFlow()
+    private val titleEdits = Channel<TitleConfig>(Channel.CONFLATED)
+    private var pendingTitle: TitleConfig? = null
+    private var writtenTitle: TitleConfig? = null
+    private var storedTitle = TitleConfig.Default
     private val themeEdits = Channel<ThemeConfig>(Channel.CONFLATED)
     private var pendingTheme: ThemeConfig? = null
     private var writtenTheme: ThemeConfig? = null
@@ -56,6 +62,24 @@ class CustomizationViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             audio.state.collect { status -> _uiState.update { it.copy(audio = status) } }
+        }
+        viewModelScope.launch {
+            val path = playbackRepository.getLastPlayed()?.videoPath
+            _uiState.update { it.copy(titlePreviewName = titlePreviewName(path)) }
+        }
+        viewModelScope.launch {
+            for (config in titleEdits) {
+                try {
+                    settingsRepository.updateTitleConfig(config)
+                    if (pendingTitle == config) {
+                        writtenTitle = config
+                        if (storedTitle == config) pendingTitle = null
+                    }
+                    _uiState.update { it.copy(titleSaveFailed = false) }
+                } catch (_: IOException) {
+                    _uiState.update { it.copy(titleSaveFailed = true) }
+                }
+            }
         }
         viewModelScope.launch {
             for (config in themeEdits) {
@@ -73,11 +97,13 @@ class CustomizationViewModel @Inject constructor(
         }
         viewModelScope.launch {
             settingsRepository.getPlayerUiConfig().collect { config ->
+                storedTitle = config.titleConfig
+                if (pendingTitle == storedTitle && writtenTitle == storedTitle) pendingTitle = null
                 storedTheme = config.themeConfig
                 if (pendingTheme == storedTheme && writtenTheme == storedTheme) pendingTheme = null
                 _uiState.update {
                     it.copy(
-                        titleConfig = config.titleConfig,
+                        titleConfig = pendingTitle ?: storedTitle,
                         controlLayoutConfig = config.controlLayoutConfig,
                         seekConfig = config.seekConfig,
                         themeConfig = pendingTheme ?: storedTheme,
@@ -126,8 +152,18 @@ class CustomizationViewModel @Inject constructor(
         }
     }
 
-    fun onTitleConfigChanged(config: TitleConfig) {
-        viewModelScope.launch { settingsRepository.updateTitleConfig(config) }
+    fun onTitleConfigChanged(update: (TitleConfig) -> TitleConfig) {
+        val current = _uiState.value.titleConfig
+        val changed = update(current).normalized()
+        if (changed == current) return
+        pendingTitle = changed
+        writtenTitle = null
+        _uiState.update { it.copy(titleConfig = changed) }
+        titleEdits.trySend(changed)
+    }
+
+    fun onRetryTitleSave() {
+        pendingTitle?.let { titleEdits.trySend(it) }
     }
 
     fun onThemeConfigChanged(update: (ThemeConfig) -> ThemeConfig) {
@@ -194,6 +230,13 @@ class CustomizationViewModel @Inject constructor(
     }
 
     companion object {
+        internal fun titlePreviewName(path: String?): String? {
+            if (path == null || "://" in path) return null
+            val filename = path.substringAfterLast('/').substringAfterLast('\\')
+            return filename.substringBeforeLast('.')
+                .filterNot(Char::isISOControl).trim().takeIf(String::isNotBlank)
+        }
+
         /** Isi slot di posisi; indeks di luar daftar dianggap EMPTY. */
         fun slotAt(config: ControlLayoutConfig, position: SlotPosition): ControlSlot =
             when (position) {

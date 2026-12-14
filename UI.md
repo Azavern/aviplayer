@@ -503,11 +503,10 @@ Kontrol yang dipakai di editor:
 | Tombol sekunder | Surface, bayangan SM, label Manrope 14sp |
 
 ### 8.1 Tab Judul
-- **Slider** ukuran font 10–22 sp, langkah 0,5.
-- **Segmented button** "1 Baris" / "2 Baris".
-- **Toggle** "Teks Tebal". **Toggle** "Marquee" (teks berjalan).
-- **Pemilih warna**: swatches + input HEX kustom.
-- **Pratinjau langsung** di bawah kontrol: kartu berlatar gelap datar dengan judul bergaya sesuai pengaturan saat ini.
+- **Ukuran judul** 10–22 sp dengan langkah 0,5 sp, diikuti pilihan **1 baris** atau **2 baris**, sakelar **Teks tebal**, dan **Teks berjalan**.
+- **Warna judul** memakai swatch preset atau dialog warna yang sama dengan tab Tema. Kotak saturasi dan kecerahan, slider rona, dan input HEX langsung memperbarui pratinjau untuk warna valid.
+- **Pratinjau** tetap terlihat di bawah saat panel kontrol digulir. Pratinjau memakai bar judul player, termasuk posisi slot kanan atas saat ini. Nama diambil dari video terakhir. Jika belum tersedia nama file yang aman ditampilkan, editor menandai bahwa judulnya contoh.
+- Saat kontrol disentuh atau dialog warna terbuka, judul satu baris tampil diam. Jika panjang dan marquee aktif, teks mulai bergerak lagi sesudah pengaturan dilepas.
 
 ### 8.2 Tab Tombol
 - Ikon info sejajar dengan **Atas Kanan**. Dialog menjelaskan cara menukar slot dan alasan area Kiri Atas terkunci.

@@ -102,7 +102,11 @@ fun CustomizationScreen(
                 when (uiState.activeTab) {
                     CustomizationTab.TITLE -> TitleStyleEditor(
                         titleConfig = uiState.titleConfig,
-                        onTitleConfigChanged = viewModel::onTitleConfigChanged
+                        videoName = uiState.titlePreviewName,
+                        topRightSlots = uiState.controlLayoutConfig.topRightSlots,
+                        onTitleConfigChanged = viewModel::onTitleConfigChanged,
+                        saveFailed = uiState.titleSaveFailed,
+                        onRetrySave = viewModel::onRetryTitleSave
                     )
                     CustomizationTab.CONTROLS -> ControlSwapEditor(
                         layout = uiState.controlLayoutConfig,

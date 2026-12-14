@@ -15,7 +15,14 @@ data class TitleConfig(
     /** Judul panjang berjalan (marquee) bila true dan muat satu baris. */
     val marqueeEnabled: Boolean = true
 ) {
+    fun normalized(): TitleConfig = copy(
+        fontSizeSp = if (fontSizeSp.isFinite()) fontSizeSp.coerceIn(FontSizeRange) else Default.fontSizeSp,
+        maxLines = if (maxLines == 2) 2 else 1
+    )
+
     companion object {
+        val FontSizeRange = 10f..22f
+        const val FontSizeSteps = 23
         val Default = TitleConfig()
     }
 }

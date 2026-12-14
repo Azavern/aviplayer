@@ -51,30 +51,9 @@ class SettingsRepository @Inject constructor(
 
     private val layoutJson = Json { ignoreUnknownKeys = true }
 
-    /** Gaya judul player, digabung dari lima key DataStore. */
-    fun getTitleConfig(): Flow<TitleConfig> = combine(
-        preferenceDataSource.getTitleFontSize(),
-        preferenceDataSource.getTitleMaxLines(),
-        preferenceDataSource.getTitleColor(),
-        preferenceDataSource.getTitleBold(),
-        preferenceDataSource.getTitleMarquee()
-    ) { fontSize, maxLines, color, bold, marquee ->
-        TitleConfig(
-            fontSizeSp = fontSize.coerceIn(10f, 22f),
-            maxLines = if (maxLines == 2) 2 else 1,
-            color = color,
-            isBold = bold,
-            marqueeEnabled = marquee
-        )
-    }
+    fun getTitleConfig(): Flow<TitleConfig> = preferenceDataSource.getTitleConfig()
 
-    suspend fun updateTitleConfig(config: TitleConfig) {
-        preferenceDataSource.setTitleFontSize(config.fontSizeSp.coerceIn(10f, 22f))
-        preferenceDataSource.setTitleMaxLines(if (config.maxLines == 2) 2 else 1)
-        preferenceDataSource.setTitleColor(config.color)
-        preferenceDataSource.setTitleBold(config.isBold)
-        preferenceDataSource.setTitleMarquee(config.marqueeEnabled)
-    }
+    suspend fun updateTitleConfig(config: TitleConfig) = preferenceDataSource.updateTitleConfig(config)
 
     /**
      * Layout kontrol player dari JSON; JSON rusak/kosong → Default.

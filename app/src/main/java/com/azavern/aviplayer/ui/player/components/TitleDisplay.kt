@@ -117,7 +117,9 @@ fun TitleDisplay(
     onBrightnessChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
     lockedOnly: Boolean = false,
-    measurements: TitleMeasurements = remember { TitleMeasurements() }
+    measurements: TitleMeasurements = remember { TitleMeasurements() },
+    previewOnly: Boolean = false,
+    marqueePaused: Boolean = false
 ) {
     val density = LocalDensity.current
     var modeMenuOpen by remember { mutableStateOf(false) }
@@ -133,7 +135,7 @@ fun TitleDisplay(
             // Spacer polos pengganti tombol kembali (jejak 48dp).
             Box(Modifier.size(48.dp))
         } else {
-            IconButton(onClick = onBackClick) {
+            IconButton(onClick = onBackClick, enabled = !previewOnly) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = stringResource(R.string.player_action_back),
@@ -153,7 +155,7 @@ fun TitleDisplay(
                 fontSize = titleConfig.fontSizeSp.sp,
                 fontWeight = if (titleConfig.isBold) FontWeight.Bold else FontWeight.Normal,
                 maxLines = titleConfig.maxLines,
-                overflow = if (titleConfig.marqueeEnabled) {
+                overflow = if (titleConfig.marqueeEnabled && !marqueePaused) {
                     TextOverflow.Visible
                 } else {
                     TextOverflow.Ellipsis
@@ -162,7 +164,7 @@ fun TitleDisplay(
                     .weight(1f)
                     .onSizeChanged { measurements.titleHeight = it.height }
                     .then(
-                        if (titleConfig.marqueeEnabled && titleConfig.maxLines == 1) {
+                        if (titleConfig.marqueeEnabled && titleConfig.maxLines == 1 && !marqueePaused) {
                             Modifier.basicMarquee()
                         } else {
                             Modifier
@@ -183,7 +185,7 @@ fun TitleDisplay(
                 // Spacer polos pengganti titik tiga (jejak 48dp).
                 Box(Modifier.size(48.dp))
             } else {
-                IconButton(onClick = { modeMenuOpen = true }) {
+                IconButton(onClick = { modeMenuOpen = true }, enabled = !previewOnly) {
                     Icon(
                         imageVector = Icons.Rounded.MoreVert,
                         contentDescription = stringResource(R.string.player_action_playback_mode),

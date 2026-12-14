@@ -14,6 +14,8 @@ enum class CustomizationTab { TITLE, CONTROLS, THEME, WHITELIST, AUDIO }
 /** State layar Kustomisasi (Blueprint Bagian 7). */
 data class CustomizationUiState(
     val titleConfig: TitleConfig = TitleConfig.Default,
+    val titlePreviewName: String? = null,
+    val titleSaveFailed: Boolean = false,
     val controlLayoutConfig: ControlLayoutConfig = ControlLayoutConfig.Default,
     /** Durasi lewati double-tap (maju/mundur terpisah), diedit di tab Tombol. */
     val seekConfig: SeekConfig = SeekConfig.Default,
