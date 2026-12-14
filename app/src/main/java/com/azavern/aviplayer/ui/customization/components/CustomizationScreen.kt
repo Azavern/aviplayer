@@ -9,15 +9,19 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Tab
 import androidx.compose.material3.SecondaryScrollableTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.azavern.aviplayer.R
 import com.azavern.aviplayer.ui.customization.CustomizationTab
@@ -56,32 +60,41 @@ fun CustomizationScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            SecondaryScrollableTabRow(selectedTabIndex = uiState.activeTab.ordinal) {
-                Tab(
-                    selected = uiState.activeTab == CustomizationTab.TITLE,
-                    onClick = { viewModel.onTabSelected(CustomizationTab.TITLE) },
-                    text = { Text(stringResource(R.string.customization_tab_title)) }
-                )
-                Tab(
-                    selected = uiState.activeTab == CustomizationTab.CONTROLS,
-                    onClick = { viewModel.onTabSelected(CustomizationTab.CONTROLS) },
-                    text = { Text(stringResource(R.string.customization_tab_controls)) }
-                )
-                Tab(
-                    selected = uiState.activeTab == CustomizationTab.THEME,
-                    onClick = { viewModel.onTabSelected(CustomizationTab.THEME) },
-                    text = { Text(stringResource(R.string.customization_tab_theme)) }
-                )
-                Tab(
-                    selected = uiState.activeTab == CustomizationTab.WHITELIST,
-                    onClick = { viewModel.onTabSelected(CustomizationTab.WHITELIST) },
-                    text = { Text(stringResource(R.string.customization_tab_whitelist)) }
-                )
-                Tab(
-                    selected = uiState.activeTab == CustomizationTab.AUDIO,
-                    onClick = { viewModel.onTabSelected(CustomizationTab.AUDIO) },
-                    text = { Text(stringResource(R.string.customization_tab_audio)) }
-                )
+            val colors = MaterialTheme.colorScheme
+            val activeIndex = uiState.activeTab.ordinal
+            SecondaryScrollableTabRow(
+                selectedTabIndex = activeIndex,
+                containerColor = colors.surface,
+                edgePadding = 12.dp,
+                indicator = {
+                    TabRowDefaults.SecondaryIndicator(
+                        modifier = Modifier.tabIndicatorOffset(activeIndex, matchContentSize = false),
+                        color = colors.onSurface
+                    )
+                }
+            ) {
+                CustomizationTab.entries.forEach { tab ->
+                    val selected = tab == uiState.activeTab
+                    val label = when (tab) {
+                        CustomizationTab.TITLE -> R.string.customization_tab_title
+                        CustomizationTab.CONTROLS -> R.string.customization_tab_controls
+                        CustomizationTab.THEME -> R.string.customization_tab_theme
+                        CustomizationTab.WHITELIST -> R.string.customization_tab_whitelist
+                        CustomizationTab.AUDIO -> R.string.customization_tab_audio
+                    }
+                    Tab(
+                        selected = selected,
+                        onClick = { viewModel.onTabSelected(tab) },
+                        selectedContentColor = colors.onSurface,
+                        unselectedContentColor = colors.onSurfaceVariant,
+                        text = {
+                            Text(
+                                text = stringResource(label),
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        }
+                    )
+                }
             }
             if (uiState.isLoading) {
                 CircularProgressIndicator()

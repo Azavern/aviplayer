@@ -71,7 +71,11 @@
     <string name="title_editor_hex_hint">Kode HEX (RRGGBB)</string>
     <string name="title_editor_apply">Terapkan</string>
     <string name="title_editor_preview_sample">Contoh Judul Video yang Sangat Panjang Sekali.mp4</string>
-    <string name="controls_editor_hint">Ketuk satu slot, lalu ketuk slot lain untuk menukar posisinya.</string>
+    <string name="controls_editor_info">Cara menukar slot</string>
+    <string name="controls_editor_hint">Ketuk satu slot, lalu ketuk slot lain untuk menukar posisinya. Ketuk lagi slot yang sama untuk membatalkan pilihan.</string>
+    <string name="controls_editor_slot_select">Pilih slot</string>
+    <string name="controls_editor_slot_cancel">Batalkan pilihan slot</string>
+    <string name="controls_editor_slot_swap">Tukar dengan slot ini</string>
     <string name="controls_editor_reset">Reset ke Default</string>
     <string name="area_top_left">Atas Kiri</string>
     <string name="area_top_right">Atas Kanan</string>

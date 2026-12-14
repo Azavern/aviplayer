@@ -1,36 +1,48 @@
 package com.azavern.aviplayer.ui.customization.components
 
-import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.filled.RadioButtonChecked
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,17 +52,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.azavern.aviplayer.R
-import com.azavern.aviplayer.ui.theme.withInter
-import com.azavern.aviplayer.ui.theme.withTabularNumbers
 import com.azavern.aviplayer.data.model.ControlLayoutConfig
 import com.azavern.aviplayer.data.model.ControlSlot
 import com.azavern.aviplayer.data.model.SeekConfig
 import com.azavern.aviplayer.ui.customization.CustomizationViewModel.SlotPosition
+import com.azavern.aviplayer.ui.theme.withInter
+import com.azavern.aviplayer.ui.theme.withTabularNumbers
 
 /**
  * Editor posisi tombol player (Milestone 7): area layout yang bisa
@@ -60,7 +78,7 @@ import com.azavern.aviplayer.ui.customization.CustomizationViewModel.SlotPositio
  *
  * Area KIRI ATAS tidak ditampilkan di sini: area itu terkunci
  * (perintah Veo 2026-11-04 — tombol kembali + judul selalu tetap),
- * hanya diberi catatan penjelasan.
+ * hanya dijelaskan lewat tombol info di samping Atas Kanan.
  *
  * Area yang daftarnya kosong tetap menampilkan satu sel "Kosong"
  * sebagai target tukar, supaya tombol bisa dipindah ke sana
@@ -80,6 +98,8 @@ fun ControlSwapEditor(
     onSeekBackwardChanged: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var slotHelpOpen by rememberSaveable { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -87,23 +107,20 @@ fun ControlSwapEditor(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Text(
-            text = stringResource(R.string.controls_editor_hint),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = stringResource(R.string.controls_editor_top_left_locked),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
         SlotAreaRow(
             label = stringResource(R.string.area_top_right),
             slots = layout.topRightSlots.ifEmpty { listOf(ControlSlot.EMPTY) },
             positionOf = { index -> SlotPosition.TopRight(index) },
             selectedSlotA = selectedSlotA,
-            onSlotTapped = onSlotTapped
+            onSlotTapped = onSlotTapped,
+            headerAction = {
+                IconButton(onClick = { slotHelpOpen = true }) {
+                    Icon(
+                        Icons.Outlined.Info,
+                        contentDescription = stringResource(R.string.controls_editor_info)
+                    )
+                }
+            }
         )
         SlotAreaRow(
             label = stringResource(R.string.area_center),
@@ -129,7 +146,9 @@ fun ControlSwapEditor(
 
         OutlinedButton(
             onClick = onResetLayout,
-            modifier = Modifier.fillMaxWidth()
+            border = BorderStroke(1.dp, colors.onSurfaceVariant),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurface),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
         ) {
             Text(stringResource(R.string.controls_editor_reset))
         }
@@ -140,6 +159,32 @@ fun ControlSwapEditor(
             onSeekBackwardChanged = onSeekBackwardChanged
         )
     }
+
+    if (slotHelpOpen) {
+        SlotHelpDialog(onDismiss = { slotHelpOpen = false })
+    }
+}
+
+@Composable
+private fun SlotHelpDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.controls_editor_info)) },
+        text = {
+            Column(
+                modifier = Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(stringResource(R.string.controls_editor_hint))
+                Text(stringResource(R.string.controls_editor_top_left_locked))
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.home_info_close))
+            }
+        }
+    )
 }
 
 /**
@@ -151,11 +196,11 @@ private fun SeekDurationSection(
     onSeekForwardChanged: (Int) -> Unit,
     onSeekBackwardChanged: (Int) -> Unit
 ) {
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             text = stringResource(R.string.controls_seek_title),
             style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.padding(bottom = 8.dp)
+            modifier = Modifier.semantics { heading() }
         )
         SeekDurationRow(
             label = stringResource(R.string.controls_seek_forward),
@@ -178,43 +223,31 @@ private fun SeekDurationRow(
 ) {
     var customDialogOpen by rememberSaveable { mutableStateOf(false) }
     val customSelected = selectedSeconds !in SeekConfig.PRESETS
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp)
-    ) {
+    Column {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(end = 12.dp)
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.semantics { heading() }
         )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             SeekConfig.PRESETS.forEach { seconds ->
-                FilterChip(
+                SeekChoiceChip(
+                    label = stringResource(R.string.seek_option_seconds, seconds),
                     selected = seconds == selectedSeconds,
-                    onClick = { onSelected(seconds) },
-                    label = {
-                        Text(
-                            text = stringResource(R.string.seek_option_seconds, seconds),
-                            style = LocalTextStyle.current.withTabularNumbers()
-                        )
-                    }
+                    onClick = { onSelected(seconds) }
                 )
             }
-            FilterChip(
+            val customLabel = if (customSelected) {
+                stringResource(R.string.seek_option_custom_seconds, selectedSeconds)
+            } else stringResource(R.string.seek_option_custom)
+            SeekChoiceChip(
+                label = customLabel,
                 selected = customSelected,
                 onClick = { customDialogOpen = true },
-                label = {
-                    if (customSelected) {
-                        Text(
-                            text = stringResource(R.string.seek_option_custom_seconds, selectedSeconds),
-                            style = LocalTextStyle.current.withTabularNumbers()
-                        )
-                    } else {
-                        Text(stringResource(R.string.seek_option_custom))
-                    }
-                }
+                tabularNumbers = customSelected
             )
         }
     }
@@ -229,6 +262,43 @@ private fun SeekDurationRow(
             }
         )
     }
+}
+
+@Composable
+private fun SeekChoiceChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    tabularNumbers: Boolean = true
+) {
+    val colors = MaterialTheme.colorScheme
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        shape = CircleShape,
+        modifier = Modifier.semantics { role = Role.RadioButton },
+        border = BorderStroke(1.dp, if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant),
+        colors = FilterChipDefaults.filterChipColors(
+            labelColor = colors.onSurface,
+            iconColor = colors.onSurfaceVariant,
+            selectedContainerColor = colors.secondaryContainer,
+            selectedLabelColor = colors.onSecondaryContainer,
+            selectedLeadingIconColor = colors.onSecondaryContainer
+        ),
+        leadingIcon = {
+            Icon(
+                imageVector = if (selected) Icons.Filled.RadioButtonChecked else Icons.Filled.RadioButtonUnchecked,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp)
+            )
+        },
+        label = {
+            Text(
+                text = label,
+                style = if (tabularNumbers) LocalTextStyle.current.withTabularNumbers() else LocalTextStyle.current
+            )
+        }
+    )
 }
 
 @Composable
@@ -296,20 +366,31 @@ private fun SlotAreaRow(
     slots: List<ControlSlot>,
     positionOf: (Int) -> SlotPosition,
     selectedSlotA: SlotPosition?,
-    onSlotTapped: (SlotPosition) -> Unit
+    onSlotTapped: (SlotPosition) -> Unit,
+    headerAction: (@Composable () -> Unit)? = null
 ) {
-    Column {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.padding(bottom = 8.dp)
-        )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f).semantics { heading() }
+            )
+            headerAction?.invoke()
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             slots.forEachIndexed { index, slot ->
                 val position = positionOf(index)
                 SlotChip(
                     slot = slot,
-                    selected = position == selectedSlotA,
+                    isSelected = position == selectedSlotA,
+                    hasSelection = selectedSlotA != null,
                     onClick = { onSlotTapped(position) }
                 )
             }
@@ -320,37 +401,40 @@ private fun SlotAreaRow(
 @Composable
 private fun SlotChip(
     slot: ControlSlot,
-    selected: Boolean,
+    isSelected: Boolean,
+    hasSelection: Boolean,
     onClick: () -> Unit
 ) {
-    val borderColor = if (selected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.outline
-    }
+    val shape = RoundedCornerShape(12.dp)
+    val colors = MaterialTheme.colorScheme
+    val actionLabel = stringResource(
+        when {
+            isSelected -> R.string.controls_editor_slot_cancel
+            hasSelection -> R.string.controls_editor_slot_swap
+            else -> R.string.controls_editor_slot_select
+        }
+    )
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceVariant
-        },
-        modifier = Modifier
-            .border(if (selected) 2.dp else 1.dp, borderColor, RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
+        shape = shape,
+        color = if (isSelected) colors.secondaryContainer else colors.surfaceVariant,
+        contentColor = if (isSelected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+        border = if (isSelected) BorderStroke(2.dp, colors.onSecondaryContainer)
+            else BorderStroke(1.dp, colors.onSurfaceVariant),
+        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .clip(shape)
+            .clickable(role = Role.Button, onClickLabel = actionLabel, onClick = onClick)
+            .semantics { selected = isSelected }
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            slotIcon(slot)?.let { icon ->
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+            Icon(
+                imageVector = if (isSelected) Icons.Rounded.SwapHoriz else slotIcon(slot),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp)
+            )
             Text(
                 text = stringResource(slotLabelRes(slot)),
                 style = MaterialTheme.typography.labelLarge
@@ -359,7 +443,7 @@ private fun SlotChip(
     }
 }
 
-private fun slotIcon(slot: ControlSlot): ImageVector? = when (slot) {
+private fun slotIcon(slot: ControlSlot): ImageVector = when (slot) {
     ControlSlot.PLAY_PAUSE -> Icons.Rounded.PlayArrow
     ControlSlot.PREVIOUS -> Icons.Rounded.SkipPrevious
     ControlSlot.NEXT -> Icons.Rounded.SkipNext
@@ -368,8 +452,8 @@ private fun slotIcon(slot: ControlSlot): ImageVector? = when (slot) {
     ControlSlot.CAPTURE -> Icons.Rounded.PhotoCamera
     ControlSlot.SPEED -> Icons.Rounded.Speed
     ControlSlot.SCREEN_RATIO -> Icons.Rounded.AspectRatio
-    ControlSlot.MUTE -> Icons.Rounded.VolumeOff
-    ControlSlot.EMPTY -> null
+    ControlSlot.MUTE -> Icons.AutoMirrored.Rounded.VolumeOff
+    ControlSlot.EMPTY -> Icons.Rounded.Remove
 }
 
 private fun slotLabelRes(slot: ControlSlot): Int = when (slot) {

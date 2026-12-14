@@ -505,11 +505,10 @@ Kontrol yang dipakai di editor:
 - **Pratinjau langsung** di bawah kontrol: kartu berlatar gelap datar dengan judul bergaya sesuai pengaturan saat ini.
 
 ### 8.2 Tab Tombol
-- **Pratinjau mini** tata letak player (referensi, tidak interaktif).
-- Di bawahnya **grid slot** dengan tombol yang menempati tiap slot.
-- Mekanisme **tap-tukar**: ketuk slot pertama → ter-*highlight* (isian aksen lembut + garis aksen); ketuk slot kedua → posisi kedua tombol **ditukar**; seleksi di-*reset*; pratinjau diperbarui seketika.
-- Tombol **"Reset ke Default"** di bagian bawah (memulihkan susunan §7.3).
-- Slot kosong di editor: ⚠PT-13.
+- Ikon info sejajar dengan **Atas Kanan**. Dialog menjelaskan cara menukar slot dan alasan area Kiri Atas terkunci.
+- Ketuk slot untuk menandainya dengan ikon tukar dan garis tepi yang lebih tebal. Ketuk slot lain untuk menukar posisinya atau ketuk slot yang sama untuk membatalkan. Slot **Kosong** dapat menjadi tujuan pemindahan.
+- **Reset ke Default** memulihkan susunan tombol (§7.3).
+- Di bawah Reset, pilihan **Maju** dan **Mundur** masing-masing punya preset 5, 10, 15, dan 30 detik, serta **Kustom** untuk bilangan bulat 1–180 detik. Lingkaran pilihan menandai satu nilai aktif di tiap arah. Baris pilihan membungkus sesuai lebar layar.
 
 ### 8.3 Tab Tema
 - **Segmented button 4 mode**: Sistem · Terang · Gelap · AMOLED.
