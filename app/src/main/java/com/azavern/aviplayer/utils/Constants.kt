@@ -25,6 +25,7 @@ object Constants {
     const val PREF_TITLE_FONT_SIZE = "pref_title_font_size"
     const val PREF_TITLE_MAX_LINES = "pref_title_max_lines"
     const val PREF_TITLE_COLOR = "pref_title_color"
+    const val PREF_SUBTITLE_OUTLINE = "pref_subtitle_outline"
     const val PREF_TITLE_BOLD = "pref_title_bold"
     const val PREF_TITLE_MARQUEE = "pref_title_marquee"
     const val PREF_CONTROL_LAYOUT_JSON = "pref_control_layout_json"

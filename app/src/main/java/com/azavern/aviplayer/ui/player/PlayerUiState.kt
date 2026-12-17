@@ -1,6 +1,10 @@
 package com.azavern.aviplayer.ui.player
 
 import android.net.Uri
+import androidx.media3.common.text.Cue
+import com.azavern.aviplayer.data.model.SavedSubtitle
+import com.azavern.aviplayer.data.model.SubtitleFailure
+import com.azavern.aviplayer.data.model.SubtitleOutline
 import com.azavern.aviplayer.data.model.AudioTrackScope
 import com.azavern.aviplayer.data.model.OrientationMode
 import com.azavern.aviplayer.data.model.PlaybackMode
@@ -18,6 +22,17 @@ sealed class CaptureResult {
 /** Mode pengisian layar yang mempertahankan rasio asli video. */
 enum class ScreenRatioMode { FIT, FILL }
 
+data class PlayerSubtitleState(
+    val activeDocumentUri: String? = null,
+    val documents: List<SavedSubtitle> = emptyList(),
+    val isOff: Boolean = false,
+    val loading: Boolean = false,
+    val failure: SubtitleFailure? = null,
+    val cues: List<Cue> = emptyList()
+) {
+    val overridesEmbedded: Boolean get() = activeDocumentUri != null || isOff
+}
+
 /** State layar Player selama satu sesi. */
 data class PlayerUiState(
     val playerState: PlayerState = PlayerState.Idle,
@@ -33,6 +48,9 @@ data class PlayerUiState(
     val audioTrackScope: AudioTrackScope = AudioTrackScope.FOLDER,
     val audioTrackFolderAvailable: Boolean = true,
     val audioPreferencesFailed: Boolean = false,
+    val subtitle: PlayerSubtitleState = PlayerSubtitleState(),
+    val subtitleOutline: SubtitleOutline = SubtitleOutline.FOLLOW_FILE,
+    val subtitleNotice: SubtitleFailure? = null,
     /** Rasio aspek video (lebar/tinggi); null sampai ukuran video diketahui. */
     val videoAspectRatio: Float? = null,
     /** Mode orientasi runtime (Bagian 10F), diterapkan Activity sebagai requestedOrientation. */

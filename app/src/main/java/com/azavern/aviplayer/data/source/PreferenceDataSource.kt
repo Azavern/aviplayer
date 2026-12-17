@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import com.azavern.aviplayer.data.model.AudioTrackScope
 import com.azavern.aviplayer.data.model.AudioTrackSettings
+import com.azavern.aviplayer.data.model.SubtitleOutline
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
@@ -18,7 +19,9 @@ import com.azavern.aviplayer.data.model.ThemeMode
 import com.azavern.aviplayer.data.model.ThemePalette
 import com.azavern.aviplayer.data.model.TitleConfig
 import com.azavern.aviplayer.utils.Constants
+import java.io.IOException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -191,6 +194,18 @@ class PreferenceDataSource @Inject constructor(
     private val useGlobalTracks = booleanPreferencesKey("audio_track_use_global")
     private val trackScope = stringPreferencesKey("audio_track_default_scope")
     private val globalLanguage = stringPreferencesKey("audio_track_global_language")
+
+    private val subtitleOutline = stringPreferencesKey(Constants.PREF_SUBTITLE_OUTLINE)
+
+    fun getSubtitleOutline(): Flow<SubtitleOutline> = dataStore.data.map { prefs ->
+        SubtitleOutline.entries.firstOrNull { it.name == prefs[subtitleOutline] } ?: SubtitleOutline.FOLLOW_FILE
+    }.catch { error ->
+        if (error is IOException) emit(SubtitleOutline.FOLLOW_FILE) else throw error
+    }
+
+    suspend fun setSubtitleOutline(outline: SubtitleOutline) {
+        dataStore.edit { it[subtitleOutline] = outline.name }
+    }
 
     fun audioTrackSettings(): Flow<AudioTrackSettings> = dataStore.data.map(::readAudioTrackSettings)
 

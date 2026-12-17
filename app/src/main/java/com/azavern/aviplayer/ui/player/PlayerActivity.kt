@@ -1,15 +1,19 @@
 package com.azavern.aviplayer.ui.player
 
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.media.AudioManager
 import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
+import android.widget.Toast
 import kotlin.math.roundToInt
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,6 +22,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.azavern.aviplayer.data.model.OrientationMode
 import com.azavern.aviplayer.ui.player.components.PlayerScreen
+import com.azavern.aviplayer.ui.player.components.subtitleFailureText
 import com.azavern.aviplayer.ui.theme.AppTheme
 import com.azavern.aviplayer.utils.Constants
 import dagger.hilt.android.AndroidEntryPoint
@@ -34,6 +39,11 @@ import dagger.hilt.android.AndroidEntryPoint
 class PlayerActivity : ComponentActivity() {
 
     private val viewModel: PlayerViewModel by viewModels()
+
+    private val subtitlePicker = registerForActivityResult(object : ActivityResultContracts.OpenDocument() {
+        override fun createIntent(context: Context, input: Array<String>): Intent =
+            super.createIntent(context, input).putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+    }, { uri -> viewModel.onSubtitlePicked(uri) })
 
     private val audioManager: AudioManager by lazy {
         getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -69,6 +79,11 @@ class PlayerActivity : ComponentActivity() {
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             AppTheme(themeConfig = uiState.themeConfig) {
+                LaunchedEffect(uiState.subtitleNotice) {
+                    val failure = uiState.subtitleNotice ?: return@LaunchedEffect
+                    Toast.makeText(this@PlayerActivity, subtitleFailureText(failure), Toast.LENGTH_LONG).show()
+                    viewModel.onSubtitleNoticeShown()
+                }
                 // Orientasi adalah state runtime (Bagian 10F): terapkan setiap berubah.
                 // Mode sensor (bukan FULL_USER) supaya arah layar membaca
                 // gerak perangkat terlepas dari kunci rotasi HP: mode
@@ -139,9 +154,26 @@ class PlayerActivity : ComponentActivity() {
                     onLockClick = viewModel::toggleLock,
                     onPlaybackModeSelected = viewModel::setPlaybackMode,
                     onAudioTrackSelected = viewModel::selectAudioTrack,
+                    onChooseSubtitle = ::openSubtitlePicker,
+                    onDisableSubtitle = viewModel::disableSubtitle,
+                    onSubtitleMenuOpened = viewModel::onSubtitleMenuOpened,
+                    onSavedSubtitleSelected = viewModel::selectSavedSubtitle,
+                    onSubtitleOutlineChanged = viewModel::setSubtitleOutline,
                     onResumeAfterPopup = viewModel::resumeAfterPopup
                 )
             }
+        }
+    }
+
+    private fun openSubtitlePicker() {
+        if (!viewModel.beginSubtitlePicker()) return
+        try {
+            // Providers advertise SRT/VTT with different MIME types. Validate the file after selection.
+            subtitlePicker.launch(arrayOf("*/*"))
+        } catch (_: ActivityNotFoundException) {
+            viewModel.onSubtitlePickerUnavailable()
+        } catch (_: SecurityException) {
+            viewModel.onSubtitlePickerUnavailable()
         }
     }
 

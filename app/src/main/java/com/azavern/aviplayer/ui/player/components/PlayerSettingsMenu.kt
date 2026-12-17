@@ -53,7 +53,9 @@ internal fun PlayerSettingsMenu(
     playbackMode: PlaybackMode,
     onPlaybackModeSelected: (PlaybackMode) -> Unit,
     onOpenAudioTracks: () -> Unit,
-    audioButtonModifier: Modifier = Modifier
+    onOpenSubtitle: () -> Unit,
+    audioButtonModifier: Modifier = Modifier,
+    subtitleButtonModifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.padding(vertical = 8.dp)) {
@@ -90,6 +92,11 @@ internal fun PlayerSettingsMenu(
             text = { Text(stringResource(R.string.player_audio_tracks)) },
             onClick = onOpenAudioTracks,
             modifier = audioButtonModifier
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.player_subtitle)) },
+            onClick = onOpenSubtitle,
+            modifier = subtitleButtonModifier
         )
     }
 }

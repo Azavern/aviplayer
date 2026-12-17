@@ -10,7 +10,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-internal enum class PlayerPopup { SETTINGS, AUDIO_TRACKS }
+internal enum class PlayerPopup { SETTINGS, AUDIO_TRACKS, SUBTITLE }
 
 internal class PlayerPopupState(
     private val scope: CoroutineScope,
@@ -25,6 +25,8 @@ internal class PlayerPopupState(
     var resumeAfterClosing by mutableStateOf(false)
         private set
     var restoreTriggerFocus by mutableStateOf(false)
+        private set
+    var settingsFocusDestination by mutableStateOf(PlayerPopup.AUDIO_TRACKS)
         private set
 
     private var stack by mutableStateOf(emptyList<PlayerPopup>())
@@ -46,6 +48,7 @@ internal class PlayerPopupState(
         cancelTapSequence()
         restoreTriggerFocus = false
         stack = stack + popup
+        if (popup == PlayerPopup.SETTINGS) settingsFocusDestination = PlayerPopup.AUDIO_TRACKS
         destination = popup
         visibility.targetState = true
     }
@@ -54,6 +57,7 @@ internal class PlayerPopupState(
         cancelTapSequence()
         resumeAfterClosing = false
         if (stack.size > 1) {
+            settingsFocusDestination = stack.last()
             stack = stack.dropLast(1)
             destination = stack.last()
         } else if (stack.isNotEmpty()) {

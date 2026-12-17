@@ -84,7 +84,11 @@ internal fun PlayerPopupHost(
                 val focus = remember { FocusRequester() }
                 val settings = destination == PlayerPopup.SETTINGS
                 val title = stringResource(
-                    if (settings) R.string.player_action_playback_mode else R.string.player_audio_tracks
+                    when (destination) {
+                        PlayerPopup.SETTINGS -> R.string.player_action_playback_mode
+                        PlayerPopup.AUDIO_TRACKS -> R.string.player_audio_tracks
+                        PlayerPopup.SUBTITLE -> R.string.player_subtitle
+                    }
                 )
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     if (!settings) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.32f)))

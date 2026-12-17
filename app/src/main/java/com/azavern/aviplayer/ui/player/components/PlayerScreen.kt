@@ -4,6 +4,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +37,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +51,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.Lifecycle
@@ -57,6 +63,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.azavern.aviplayer.data.model.AudioTrackScope
 import com.azavern.aviplayer.data.model.ControlSlot
 import com.azavern.aviplayer.data.model.PlaybackMode
+import com.azavern.aviplayer.data.model.SubtitleOutline
 import com.azavern.aviplayer.player.core.PlayerState
 import com.azavern.aviplayer.ui.player.CaptureResult
 import com.azavern.aviplayer.ui.player.PlayerUiState
@@ -118,6 +125,11 @@ fun PlayerScreen(
     onLockClick: () -> Unit,
     onPlaybackModeSelected: (PlaybackMode) -> Unit,
     onAudioTrackSelected: (AudioTrackScope, String?) -> Unit,
+    onChooseSubtitle: () -> Unit,
+    onDisableSubtitle: () -> Unit,
+    onSubtitleMenuOpened: () -> Unit,
+    onSavedSubtitleSelected: (String) -> Unit,
+    onSubtitleOutlineChanged: (SubtitleOutline) -> Unit,
     onResumeAfterPopup: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -230,6 +242,8 @@ fun PlayerScreen(
     val lockInTopBar = ControlSlot.LOCK in layout.topRightSlots
     val topVisibility = remember { MutableTransitionState(!uiState.isLocked) }
     val bottomVisibility = remember { MutableTransitionState(!uiState.isLocked) }
+    var topControlsHeight by remember { mutableIntStateOf(0) }
+    var bottomControlsHeight by remember { mutableIntStateOf(0) }
     SideEffect {
         topVisibility.targetState = if (uiState.isLocked) lockButtonVisible && lockInTopBar else controlsVisible
         bottomVisibility.targetState = if (uiState.isLocked) lockButtonVisible && !lockInTopBar else controlsVisible
@@ -280,8 +294,22 @@ fun PlayerScreen(
             VideoSurface(
                 player = player,
                 screenRatioMode = uiState.screenRatioMode,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                hideEmbeddedSubtitles = uiState.subtitle.overridesEmbedded
             )
+            if (uiState.subtitle.activeDocumentUri != null) {
+                val density = LocalDensity.current
+                val top = if (topVisibility.isFullyHidden) 12.dp
+                    else density.run { topControlsHeight.toDp() }.coerceAtLeast(52.dp) + 8.dp
+                val bottom = if (bottomVisibility.isFullyHidden) 12.dp
+                    else density.run { bottomControlsHeight.toDp() }.coerceAtLeast(108.dp) + 8.dp
+                ExternalSubtitleOverlay(
+                    cues = uiState.subtitle.cues,
+                    outline = uiState.subtitleOutline,
+                    modifier = Modifier.matchParentSize().windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(start = 16.dp, end = 16.dp, top = top, bottom = bottom)
+                )
+            }
 
             // Lapisan gesture Milestone 5: di atas video, di bawah kontrol,
             // sehingga tombol tetap menerima sentuhannya sendiri. Saat
@@ -366,6 +394,7 @@ fun PlayerScreen(
                     },
                     onSettingsAnchor = { settingsAnchor = it },
                     settingsButtonModifier = Modifier.focusRequester(settingsTriggerFocus),
+                    modifier = Modifier.onSizeChanged { topControlsHeight = it.height },
                     measurements = titleMeasurements,
                     lockedOnly = uiState.isLocked
                 )
@@ -419,7 +448,7 @@ fun PlayerScreen(
                 exit = slideOutVertically { it } + fadeOut(),
                 modifier = Modifier.align(Alignment.BottomCenter)
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxWidth().onSizeChanged { bottomControlsHeight = it.height }) {
                     if (uiState.isLocked) {
                         // Ruang kosong setinggi seekbar (Slider Material
                         // 48dp) supaya baris tombol tidak bergeser.
@@ -464,7 +493,16 @@ fun PlayerScreen(
                     playbackMode = uiState.playbackMode,
                     onPlaybackModeSelected = { if (popup.acceptsPopupInput) onPlaybackModeSelected(it) },
                     onOpenAudioTracks = { popup.open(PlayerPopup.AUDIO_TRACKS) },
-                    audioButtonModifier = Modifier.focusRequester(focus)
+                    onOpenSubtitle = {
+                        if (popup.acceptsPopupInput) {
+                            onSubtitleMenuOpened()
+                            popup.open(PlayerPopup.SUBTITLE)
+                        }
+                    },
+                    audioButtonModifier = if (popup.settingsFocusDestination == PlayerPopup.AUDIO_TRACKS)
+                        Modifier.focusRequester(focus) else Modifier,
+                    subtitleButtonModifier = if (popup.settingsFocusDestination == PlayerPopup.SUBTITLE)
+                        Modifier.focusRequester(focus) else Modifier
                 )
                 PlayerPopup.AUDIO_TRACKS -> AudioTrackPicker(
                     tracks = uiState.audioTracks,
@@ -478,6 +516,15 @@ fun PlayerScreen(
                     },
                     onDismiss = popup::closeAll,
                     dismissButtonModifier = Modifier.focusRequester(focus)
+                )
+                PlayerPopup.SUBTITLE -> SubtitlePicker(
+                    state = uiState.subtitle,
+                    outline = uiState.subtitleOutline,
+                    focus = focus,
+                    onChoose = { if (popup.acceptsPopupInput) onChooseSubtitle() },
+                    onDisable = { if (popup.acceptsPopupInput) onDisableSubtitle() },
+                    onSelect = { if (popup.acceptsPopupInput) onSavedSubtitleSelected(it) },
+                    onOutlineChanged = { if (popup.acceptsPopupInput) onSubtitleOutlineChanged(it) }
                 )
             }
         }

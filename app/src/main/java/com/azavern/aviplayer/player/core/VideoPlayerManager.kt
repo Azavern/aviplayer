@@ -67,7 +67,10 @@ class VideoPlayerManager(private val context: Context) {
         exoPlayer?.addListener(listener)
     }
 
-    fun prepare(videoPath: String, startPositionMs: Long, itemId: Long, rules: AudioTrackRules) {
+    fun prepare(
+        videoPath: String, startPositionMs: Long, itemId: Long, rules: AudioTrackRules,
+        playWhenReady: Boolean = true
+    ) {
         val active = player
         if (this.itemId != itemId) {
             selectedAudioOverride = null
@@ -84,7 +87,7 @@ class VideoPlayerManager(private val context: Context) {
         active.setMediaItem(mediaItem, startPositionMs)
         applyAudioOverride(active, selectedAudioOverride)
         active.prepare()
-        active.playWhenReady = true
+        active.playWhenReady = playWhenReady
         isReleased = false
     }
 
@@ -244,6 +247,14 @@ class VideoPlayerManager(private val context: Context) {
     }
 
     fun getCurrentPosition(): Long = exoPlayer?.currentPosition ?: 0L
+
+    fun getSubtitlePosition(expectedItemId: Long): Long? {
+        val active = exoPlayer ?: return null
+        if (itemId != expectedItemId || mediaId == null || active.currentMediaItem?.mediaId != mediaId) return null
+        return active.currentPosition
+    }
+
+    fun intendsToPlay(): Boolean = exoPlayer?.playWhenReady ?: false
 
     /** Durasi total; bisa `C.TIME_UNSET` sebelum player siap — pemanggil wajib menormalisasi. */
     fun getDuration(): Long = exoPlayer?.duration ?: 0L

@@ -10,6 +10,7 @@ import com.azavern.aviplayer.data.model.SortConfig
 import com.azavern.aviplayer.data.model.SortField
 import com.azavern.aviplayer.data.model.PlayerUiConfig
 import com.azavern.aviplayer.data.model.SeekConfig
+import com.azavern.aviplayer.data.model.SubtitleOutline
 import com.azavern.aviplayer.data.model.ThemeConfig
 import com.azavern.aviplayer.data.model.TitleConfig
 import com.azavern.aviplayer.data.source.PreferenceDataSource
@@ -41,6 +42,10 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setAudioPercent(channel: AudioChannel, percent: Int) =
         preferenceDataSource.setAudioPercent(channel, percent)
+
+    fun getSubtitleOutline(): Flow<SubtitleOutline> = preferenceDataSource.getSubtitleOutline()
+
+    suspend fun setSubtitleOutline(outline: SubtitleOutline) = preferenceDataSource.setSubtitleOutline(outline)
 
     fun getThemeConfig(): Flow<ThemeConfig> = preferenceDataSource.getThemeConfig()
 

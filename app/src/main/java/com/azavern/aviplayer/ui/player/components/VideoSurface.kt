@@ -1,5 +1,6 @@
 package com.azavern.aviplayer.ui.player.components
 
+import android.view.View
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -20,7 +21,8 @@ import com.azavern.aviplayer.ui.player.ScreenRatioMode
 fun VideoSurface(
     player: ExoPlayer,
     screenRatioMode: ScreenRatioMode,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    hideEmbeddedSubtitles: Boolean = false
 ) {
     val resizeMode = when (screenRatioMode) {
         ScreenRatioMode.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
@@ -35,6 +37,7 @@ fun VideoSurface(
         },
         update = { view ->
             view.resizeMode = resizeMode
+            view.subtitleView?.visibility = if (hideEmbeddedSubtitles) View.GONE else View.VISIBLE
             view.player = player
         },
         modifier = modifier

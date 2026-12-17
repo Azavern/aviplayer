@@ -1,6 +1,8 @@
 package com.azavern.aviplayer.ui.player
 
 import android.database.SQLException
+import android.net.Uri
+import androidx.core.net.toUri
 import java.io.IOException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -14,9 +16,15 @@ import com.azavern.aviplayer.data.repository.AudioTrackRepository
 import com.azavern.aviplayer.data.model.PlaybackMode
 import com.azavern.aviplayer.data.repository.PlaybackRepository
 import com.azavern.aviplayer.data.repository.SettingsRepository
+import com.azavern.aviplayer.data.model.SubtitleFailure
+import com.azavern.aviplayer.data.model.SubtitleOutline
+import com.azavern.aviplayer.data.model.SubtitleUpdate
+import com.azavern.aviplayer.data.repository.SubtitleRepository
+import com.azavern.aviplayer.data.model.SubtitleResult
 import com.azavern.aviplayer.player.core.PlayerEvent
 import com.azavern.aviplayer.player.core.PlayerEventListener
 import com.azavern.aviplayer.player.core.PlayerState
+import com.azavern.aviplayer.player.core.SubtitleTimeline
 import com.azavern.aviplayer.player.capture.VideoFrameCapturer
 import com.azavern.aviplayer.player.core.VideoPlayerManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -52,13 +60,22 @@ class PlayerViewModel @Inject constructor(
     private val playbackRepository: PlaybackRepository,
     private val settingsRepository: SettingsRepository,
     private val frameCapturer: VideoFrameCapturer,
-    private val audioTracksRepository: AudioTrackRepository
+    private val audioTracksRepository: AudioTrackRepository,
+    private val subtitleRepository: SubtitleRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
 
     private var uiConfigJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            settingsRepository.getSubtitleOutline().collect { outline ->
+                _uiState.update { it.copy(subtitleOutline = outline) }
+            }
+        }
+    }
 
     /**
      * Muat konfigurasi tampilan (judul + layout kontrol + tema) dari
@@ -88,6 +105,13 @@ class PlayerViewModel @Inject constructor(
     private var needsResumeLookup = false
     private val audioPreferenceMutex = Mutex()
     private var initializedPath: String? = null
+    private var subtitleTimeline: SubtitleTimeline? = null
+    private var subtitleTicker: Job? = null
+    private var subtitleRestoreJob: Job? = null
+    private var subtitleRequest = 0L
+    private var subtitlePickerItem: Long? = null
+    private var playAfterSubtitlePicker: Boolean? = null
+    private var subtitleNeedsRecheck = false
 
     /** Antrean konteks putar (Milestone 10): kelompok video asal buka. */
     private data class QueueItem(val path: String, val title: String, val durationMs: Long)
@@ -141,6 +165,8 @@ class PlayerViewModel @Inject constructor(
                 audioItemId = itemId,
                 audioTracks = null,
                 audioTrackRestored = false,
+                subtitle = PlayerSubtitleState(),
+                subtitleNotice = null,
                 videoTitle = title,
                 playerState = PlayerState.Loading,
                 currentPositionMs = 0L,
@@ -149,6 +175,7 @@ class PlayerViewModel @Inject constructor(
                 hasPrevious = queueIndex > 0
             )
         }
+        startSubtitleItem()
         playerManager.setEventListener(PlayerEventListener { event -> onPlayerEvent(event) })
         prepareJob = viewModelScope.launch {
             // Titik resume disaring terhadap durasi video ini: baris
@@ -173,8 +200,11 @@ class PlayerViewModel @Inject constructor(
 
     /** Dipanggil PlayerActivity.onStart: siapkan ulang bila player ter-release di onStop. */
     fun onStart() {
+        if (subtitleNeedsRecheck && subtitlePickerItem == null && !_uiState.value.subtitle.loading) restoreSubtitle()
         val state = _uiState.value
         if (playerManager.isReleased && state.videoPath.isNotBlank() && prepareJob?.isActive != true) {
+            val playWhenReady = playAfterSubtitlePicker ?: true
+            playAfterSubtitlePicker = null
             playerManager.setEventListener(PlayerEventListener { event -> onPlayerEvent(event) })
             prepareJob = viewModelScope.launch {
                 val position = if (needsResumeLookup) {
@@ -186,7 +216,7 @@ class PlayerViewModel @Inject constructor(
                     state.currentPositionMs
                 }
                 _uiState.update { it.copy(currentPositionMs = position) }
-                prepareWithAudioPreferences(state.videoPath, state.videoId, position, state.audioItemId)
+                prepareWithAudioPreferences(state.videoPath, state.videoId, position, state.audioItemId, playWhenReady)
                 // The capture retriever can be reused across Activity stops.
                 viewModelScope.launch { frameCapturer.prepare(state.videoPath) }
                 playerManager.setSpeed(_uiState.value.playbackSpeed)
@@ -197,7 +227,9 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
-    private suspend fun prepareWithAudioPreferences(path: String, videoId: String, position: Long, itemId: Long) {
+    private suspend fun prepareWithAudioPreferences(
+        path: String, videoId: String, position: Long, itemId: Long, playWhenReady: Boolean = true
+    ) {
         val rules = audioPreferenceMutex.withLock {
             try {
                 audioTracksRepository.rules(videoId, path)
@@ -216,7 +248,8 @@ class PlayerViewModel @Inject constructor(
                 audioPreferencesFailed = rules == null
             )
         }
-        playerManager.prepare(path, position, itemId, rules ?: AudioTrackRules())
+        playerManager.prepare(path, position, itemId, rules ?: AudioTrackRules(), playWhenReady)
+        refreshSubtitleFrame()
     }
 
     fun selectAudioTrack(scope: AudioTrackScope, id: String?) {
@@ -242,6 +275,136 @@ class PlayerViewModel @Inject constructor(
             }
             if (!saved) _uiState.update {
                 if (it.audioItemId == state.audioItemId) it.copy(audioPreferencesFailed = true) else it
+            }
+        }
+    }
+
+    private fun startSubtitleItem() {
+        subtitleTimeline = null
+        subtitleTicker?.cancel()
+        subtitlePickerItem = null
+        restoreSubtitle()
+    }
+
+    private fun restoreSubtitle(notifyFailure: Boolean = true) {
+        val state = _uiState.value
+        if (state.videoId.isBlank()) return
+        subtitleNeedsRecheck = false
+        subtitleRestoreJob?.cancel()
+        subtitleRestoreJob = runSubtitleRequest(state.audioItemId, keepOldOnFailure = false, notifyFailure = notifyFailure) {
+            subtitleRepository.restore(state.videoId)
+        }
+    }
+
+    fun onSubtitleMenuOpened() {
+        if (!_uiState.value.subtitle.loading) restoreSubtitle(notifyFailure = false)
+    }
+
+    fun setSubtitleOutline(outline: SubtitleOutline) {
+        if (_uiState.value.isLocked || _uiState.value.subtitleOutline == outline) return
+        viewModelScope.launch {
+            try {
+                settingsRepository.setSubtitleOutline(outline)
+            } catch (_: IOException) {
+                _uiState.update { it.copy(subtitleNotice = SubtitleFailure.STORAGE) }
+            }
+        }
+    }
+
+    fun beginSubtitlePicker(): Boolean {
+        val state = _uiState.value
+        if (state.isLocked || state.videoId.isBlank() || state.subtitle.loading || subtitlePickerItem != null) return false
+        subtitlePickerItem = state.audioItemId
+        return true
+    }
+
+    fun onSubtitlePicked(uri: Uri?) {
+        val pendingItem = subtitlePickerItem
+        subtitlePickerItem = null
+        val state = _uiState.value
+        if (pendingItem != state.audioItemId || state.isLocked) return
+        if (uri == null) {
+            if (subtitleNeedsRecheck) restoreSubtitle()
+            return
+        }
+        chooseSubtitle(uri, fromPicker = true)
+    }
+
+    fun onSubtitlePickerUnavailable() {
+        subtitlePickerItem = null
+        _uiState.update { it.copy(subtitleNotice = SubtitleFailure.PICKER) }
+    }
+
+    fun disableSubtitle() = chooseSubtitle(null)
+
+    fun selectSavedSubtitle(documentUri: String) {
+        val subtitle = _uiState.value.subtitle
+        if (subtitle.activeDocumentUri == documentUri || subtitle.documents.none { it.documentUri == documentUri && it.available }) return
+        chooseSubtitle(documentUri.toUri())
+    }
+
+    private fun chooseSubtitle(uri: Uri?, fromPicker: Boolean = false) {
+        val state = _uiState.value
+        if (state.isLocked || state.videoId.isBlank() || state.subtitle.loading) return
+        runSubtitleRequest(state.audioItemId, keepOldOnFailure = true) {
+            subtitleRepository.choose(state.videoId, uri, fromPicker)
+        }
+    }
+
+    private fun runSubtitleRequest(
+        itemId: Long,
+        keepOldOnFailure: Boolean,
+        notifyFailure: Boolean = true,
+        load: suspend () -> SubtitleUpdate
+    ): Job {
+        val request = ++subtitleRequest
+        _uiState.update { it.copy(subtitle = it.subtitle.copy(loading = true, failure = null)) }
+        return viewModelScope.launch {
+            val update = load()
+            val result = update.selection
+            val state = _uiState.value
+            if (request != subtitleRequest || state.audioItemId != itemId) return@launch
+            val preserveSelection = result is SubtitleResult.Failed &&
+                (keepOldOnFailure || result.reason == SubtitleFailure.STORAGE)
+            val nextSubtitle = when (result) {
+                SubtitleResult.Default -> PlayerSubtitleState()
+                SubtitleResult.Off -> PlayerSubtitleState(isOff = true)
+                is SubtitleResult.File -> PlayerSubtitleState(activeDocumentUri = result.uri.toString())
+                is SubtitleResult.Failed -> {
+                    val previous = if (preserveSelection) state.subtitle else PlayerSubtitleState()
+                    previous.copy(loading = false, failure = result.reason)
+                }
+            }
+            if (!preserveSelection) {
+                subtitleTimeline = (result as? SubtitleResult.File)?.timeline
+                subtitleNeedsRecheck = false
+            }
+            _uiState.update {
+                it.copy(
+                    subtitle = nextSubtitle.copy(documents = update.documents ?: state.subtitle.documents),
+                    subtitleNotice = nextSubtitle.failure.takeIf { notifyFailure }
+                )
+            }
+            refreshSubtitleFrame()
+        }
+    }
+
+    fun onSubtitleNoticeShown() {
+        _uiState.update { it.copy(subtitleNotice = null) }
+    }
+
+    private fun refreshSubtitleFrame() {
+        subtitleTicker?.cancel()
+        val timeline = subtitleTimeline ?: return
+        subtitleTicker = viewModelScope.launch {
+            while (isActive) {
+                val state = _uiState.value
+                val position = playerManager.getSubtitlePosition(state.audioItemId) ?: break
+                val frame = timeline.frameAt(position)
+                _uiState.update { it.copy(subtitle = it.subtitle.copy(cues = frame.cues)) }
+                val next = frame.nextChangeMs ?: break
+                if (!state.isPlaying) break
+                delay(((next - position) / state.playbackSpeed).toLong().coerceIn(10, 250))
             }
         }
     }
@@ -332,6 +495,8 @@ class PlayerViewModel @Inject constructor(
                 audioItemId = itemId,
                 audioTracks = null,
                 audioTrackRestored = false,
+                subtitle = PlayerSubtitleState(),
+                subtitleNotice = null,
                 videoTitle = item.title,
                 playerState = PlayerState.Loading,
                 currentPositionMs = 0L,
@@ -342,6 +507,7 @@ class PlayerViewModel @Inject constructor(
                 captureResult = null
             )
         }
+        startSubtitleItem()
         prepareJob = viewModelScope.launch {
             // Sama seperti initPlayer: resume tujuan disaring terhadap
             // durasinya supaya video yang berhenti mepet ujung bisa
@@ -551,6 +717,7 @@ class PlayerViewModel @Inject constructor(
         val next = speeds[(currentIndex + 1) % speeds.size]
         playerManager.setSpeed(next)
         _uiState.update { it.copy(playbackSpeed = next) }
+        refreshSubtitleFrame()
     }
 
     /**
@@ -564,6 +731,7 @@ class PlayerViewModel @Inject constructor(
         )
         playerManager.setSpeed(clamped)
         _uiState.update { it.copy(playbackSpeed = clamped) }
+        refreshSubtitleFrame()
     }
 
     /** Ubah mode permukaan video selama sesi ini. */
@@ -609,9 +777,17 @@ class PlayerViewModel @Inject constructor(
     fun onStop() {
         val state = _uiState.value
         val preparing = prepareJob?.isActive == true
+        val pickerPosition = if (subtitlePickerItem == state.audioItemId) {
+            playerManager.getSubtitlePosition(state.audioItemId)
+        } else null
+        if (pickerPosition != null) playAfterSubtitlePicker = playerManager.intendsToPlay()
+        subtitleNeedsRecheck = true
+        subtitleTicker?.cancel()
         prepareJob?.cancel()
-        val position = if (preparing) state.currentPositionMs else playerManager.getCurrentPosition()
-        _uiState.update { it.copy(currentPositionMs = position, audioTracks = null) }
+        val position = pickerPosition ?: if (preparing) state.currentPositionMs else playerManager.getCurrentPosition()
+        _uiState.update {
+            it.copy(currentPositionMs = position, audioTracks = null, subtitle = it.subtitle.copy(cues = emptyList()))
+        }
         if (!preparing && state.videoId.isNotBlank() && state.videoPath.isNotBlank()) {
             viewModelScope.launch(NonCancellable) {
                 playbackRepository.savePosition(
@@ -628,6 +804,7 @@ class PlayerViewModel @Inject constructor(
     override fun onCleared() {
         prepareJob?.cancel()
         positionTicker?.cancel()
+        subtitleTicker?.cancel()
         playerManager.release()
         // RP4: lepas retriever capture (sinkron, tanpa coroutine).
         frameCapturer.release()
@@ -665,6 +842,7 @@ class PlayerViewModel @Inject constructor(
                     }
                     it.copy(isPlaying = event.isPlaying, playerState = state)
                 }
+                refreshSubtitleFrame()
             }
             is PlayerEvent.Error -> {
                 _uiState.update {
@@ -692,6 +870,7 @@ class PlayerViewModel @Inject constructor(
             }
             is PlayerEvent.PositionDiscontinuity -> {
                 _uiState.update { it.copy(currentPositionMs = playerManager.getCurrentPosition()) }
+                refreshSubtitleFrame()
             }
         }
     }
