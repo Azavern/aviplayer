@@ -119,7 +119,8 @@ fun TitleDisplay(
     lockedOnly: Boolean = false,
     measurements: TitleMeasurements = remember { TitleMeasurements() },
     previewOnly: Boolean = false,
-    marqueePaused: Boolean = false
+    marqueePaused: Boolean = false,
+    onOpenAudioTracks: (() -> Unit)? = null
 ) {
     val density = LocalDensity.current
     var modeMenuOpen by remember { mutableStateOf(false) }
@@ -201,7 +202,13 @@ fun TitleDisplay(
                 brightness = brightnessLevel,
                 onBrightnessChange = onBrightnessChange,
                 playbackMode = playbackMode,
-                onPlaybackModeSelected = onPlaybackModeSelected
+                onPlaybackModeSelected = onPlaybackModeSelected,
+                onOpenAudioTracks = onOpenAudioTracks?.let { open ->
+                    {
+                        modeMenuOpen = false
+                        open()
+                    }
+                }
             )
         }
         // Kotak baterai + jam: tetap, paling pojok kanan atas.

@@ -1,10 +1,16 @@
 package com.azavern.aviplayer.ui.player
 
+import android.database.SQLException
+import java.io.IOException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
 import androidx.media3.common.Player
+import com.azavern.aviplayer.data.model.AudioTrackRules
+import com.azavern.aviplayer.data.model.AudioTrackScope
+import com.azavern.aviplayer.data.model.normalizedAudioLanguage
 import com.azavern.aviplayer.data.model.OrientationMode
+import com.azavern.aviplayer.data.repository.AudioTrackRepository
 import com.azavern.aviplayer.data.model.PlaybackMode
 import com.azavern.aviplayer.data.repository.PlaybackRepository
 import com.azavern.aviplayer.data.repository.SettingsRepository
@@ -25,6 +31,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 /**
@@ -43,7 +51,8 @@ class PlayerViewModel @Inject constructor(
     private val playerManager: VideoPlayerManager,
     private val playbackRepository: PlaybackRepository,
     private val settingsRepository: SettingsRepository,
-    private val frameCapturer: VideoFrameCapturer
+    private val frameCapturer: VideoFrameCapturer,
+    private val audioTracksRepository: AudioTrackRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PlayerUiState())
@@ -75,6 +84,9 @@ class PlayerViewModel @Inject constructor(
     val player get() = playerManager.player
 
     private var positionTicker: Job? = null
+    private var prepareJob: Job? = null
+    private var needsResumeLookup = false
+    private val audioPreferenceMutex = Mutex()
     private var initializedPath: String? = null
 
     /** Antrean konteks putar (Milestone 10): kelompok video asal buka. */
@@ -116,6 +128,9 @@ class PlayerViewModel @Inject constructor(
         }
         if (initializedPath == path && !playerManager.isReleased) return
         initializedPath = path
+        prepareJob?.cancel()
+        val itemId = _uiState.value.audioItemId + 1
+        needsResumeLookup = true
         // ID kosong (mis. dibuka lewat intent manual) → turunkan dari path,
         // supaya resume tetap bekerja dengan kunci yang sama seperti Beranda.
         val effectiveId = id.ifBlank { FileUtils.generateVideoId(path) }
@@ -123,6 +138,9 @@ class PlayerViewModel @Inject constructor(
             it.copy(
                 videoPath = path,
                 videoId = effectiveId,
+                audioItemId = itemId,
+                audioTracks = null,
+                audioTrackRestored = false,
                 videoTitle = title,
                 playerState = PlayerState.Loading,
                 currentPositionMs = 0L,
@@ -132,7 +150,7 @@ class PlayerViewModel @Inject constructor(
             )
         }
         playerManager.setEventListener(PlayerEventListener { event -> onPlayerEvent(event) })
-        viewModelScope.launch {
+        prepareJob = viewModelScope.launch {
             // Titik resume disaring terhadap durasi video ini: baris
             // lama yang berhenti mepet ujung (bug Veo 2026-11-07)
             // dibaca sebagai selesai → mulai dari 0, bukan langsung
@@ -142,7 +160,7 @@ class PlayerViewModel @Inject constructor(
                 queue.getOrNull(queueIndex)?.durationMs ?: 0L
             )
             _uiState.update { it.copy(currentPositionMs = lastPosition) }
-            playerManager.prepare(path, startPositionMs = lastPosition)
+            prepareWithAudioPreferences(path, effectiveId, lastPosition, itemId)
             // RP4: panaskan retriever capture untuk video ini, supaya
             // capture pertama tidak membayar cold init setDataSource.
             frameCapturer.prepare(path)
@@ -156,17 +174,75 @@ class PlayerViewModel @Inject constructor(
     /** Dipanggil PlayerActivity.onStart: siapkan ulang bila player ter-release di onStop. */
     fun onStart() {
         val state = _uiState.value
-        if (playerManager.isReleased && state.videoPath.isNotBlank()) {
+        if (playerManager.isReleased && state.videoPath.isNotBlank() && prepareJob?.isActive != true) {
             playerManager.setEventListener(PlayerEventListener { event -> onPlayerEvent(event) })
-            playerManager.prepare(state.videoPath, startPositionMs = state.currentPositionMs)
-            // RP4: retriever capture biasanya masih hangat (tidak
-            // dilepas saat onStop), jadi ini hanya no-op murah — dan
-            // menutup celah bila retriever sempat dilepas.
-            viewModelScope.launch { frameCapturer.prepare(state.videoPath) }
-            playerManager.setSpeed(state.playbackSpeed)
-            playerManager.setMuted(state.isMuted)
-            applyRepeatMode()
-            startPositionTicker()
+            prepareJob = viewModelScope.launch {
+                val position = if (needsResumeLookup) {
+                    playbackRepository.sanitizeResumePosition(
+                        playbackRepository.getLastPosition(state.videoId),
+                        queue.getOrNull(queueIndex)?.durationMs ?: 0L
+                    )
+                } else {
+                    state.currentPositionMs
+                }
+                _uiState.update { it.copy(currentPositionMs = position) }
+                prepareWithAudioPreferences(state.videoPath, state.videoId, position, state.audioItemId)
+                // The capture retriever can be reused across Activity stops.
+                viewModelScope.launch { frameCapturer.prepare(state.videoPath) }
+                playerManager.setSpeed(_uiState.value.playbackSpeed)
+                playerManager.setMuted(_uiState.value.isMuted)
+                applyRepeatMode()
+                startPositionTicker()
+            }
+        }
+    }
+
+    private suspend fun prepareWithAudioPreferences(path: String, videoId: String, position: Long, itemId: Long) {
+        val rules = audioPreferenceMutex.withLock {
+            try {
+                audioTracksRepository.rules(videoId, path)
+            } catch (_: IOException) {
+                null
+            } catch (_: SQLException) {
+                null
+            }
+        }
+        if (_uiState.value.audioItemId != itemId) return
+        needsResumeLookup = false
+        _uiState.update {
+            it.copy(
+                audioTrackScope = rules?.settings?.defaultScope ?: AudioTrackScope.FOLDER,
+                audioTrackFolderAvailable = audioTracksRepository.folderKey(path) != null,
+                audioPreferencesFailed = rules == null
+            )
+        }
+        playerManager.prepare(path, position, itemId, rules ?: AudioTrackRules())
+    }
+
+    fun selectAudioTrack(scope: AudioTrackScope, id: String?) {
+        val state = _uiState.value
+        val catalog = state.audioTracks ?: return
+        if (state.isLocked || catalog.none { it.isSupported }) return
+        val track = if (id == null) null else catalog.firstOrNull { it.id == id && it.isSupported } ?: return
+        if (scope == AudioTrackScope.FOLDER && !state.audioTrackFolderAvailable) return
+        if (scope != AudioTrackScope.FILE && track != null && normalizedAudioLanguage(track.language) == null) return
+        _uiState.update { it.copy(audioTrackRestored = false, audioPreferencesFailed = false) }
+        if (id == null) playerManager.selectDefaultAudio() else playerManager.selectAudioTrack(id)
+
+        viewModelScope.launch {
+            val saved = audioPreferenceMutex.withLock {
+                try {
+                    audioTracksRepository.save(scope, state.videoId, state.videoPath, track?.identity())
+                    true
+                } catch (_: IOException) {
+                    false
+                } catch (_: SQLException) {
+                    false
+                }
+            }
+            if (!saved) _uiState.update {
+                if (it.audioItemId == state.audioItemId) it.copy(audioPreferencesFailed = true) else it
+            }
         }
     }
 
@@ -225,7 +301,7 @@ class PlayerViewModel @Inject constructor(
     private fun playQueueItem(index: Int) {
         val item = queue.getOrNull(index) ?: return
         val leaving = _uiState.value
-        if (leaving.videoId.isNotBlank() && leaving.videoPath.isNotBlank()) {
+        if (!needsResumeLookup && leaving.videoId.isNotBlank() && leaving.videoPath.isNotBlank()) {
             val leavingPosition = playerManager.getCurrentPosition()
             val leavingId = leaving.videoId
             val leavingPath = leaving.videoPath
@@ -240,11 +316,17 @@ class PlayerViewModel @Inject constructor(
         }
         queueIndex = index
         initializedPath = item.path
+        prepareJob?.cancel()
+        val itemId = leaving.audioItemId + 1
+        needsResumeLookup = true
         val newId = FileUtils.generateVideoId(item.path)
         _uiState.update {
             it.copy(
                 videoPath = item.path,
                 videoId = newId,
+                audioItemId = itemId,
+                audioTracks = null,
+                audioTrackRestored = false,
                 videoTitle = item.title,
                 playerState = PlayerState.Loading,
                 currentPositionMs = 0L,
@@ -255,7 +337,7 @@ class PlayerViewModel @Inject constructor(
                 captureResult = null
             )
         }
-        viewModelScope.launch {
+        prepareJob = viewModelScope.launch {
             // Sama seperti initPlayer: resume tujuan disaring terhadap
             // durasinya supaya video yang berhenti mepet ujung bisa
             // diputar lagi dari awal lewat tombol PREVIOUS.
@@ -263,7 +345,7 @@ class PlayerViewModel @Inject constructor(
                 playbackRepository.getLastPosition(newId), item.durationMs
             )
             _uiState.update { it.copy(currentPositionMs = lastPosition) }
-            playerManager.prepare(item.path, startPositionMs = lastPosition)
+            prepareWithAudioPreferences(item.path, newId, lastPosition, itemId)
             playerManager.setSpeed(_uiState.value.playbackSpeed)
             playerManager.setMuted(_uiState.value.isMuted)
             applyRepeatMode()
@@ -520,10 +602,12 @@ class PlayerViewModel @Inject constructor(
      * karena scope dibatalkan.
      */
     fun onStop() {
-        val position = playerManager.getCurrentPosition()
         val state = _uiState.value
-        _uiState.update { it.copy(currentPositionMs = position) }
-        if (state.videoId.isNotBlank() && state.videoPath.isNotBlank()) {
+        val preparing = prepareJob?.isActive == true
+        prepareJob?.cancel()
+        val position = if (preparing) state.currentPositionMs else playerManager.getCurrentPosition()
+        _uiState.update { it.copy(currentPositionMs = position, audioTracks = null) }
+        if (!preparing && state.videoId.isNotBlank() && state.videoPath.isNotBlank()) {
             viewModelScope.launch(NonCancellable) {
                 playbackRepository.savePosition(
                     state.videoId, state.videoPath, position, normalizedDuration()
@@ -537,6 +621,7 @@ class PlayerViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        prepareJob?.cancel()
         positionTicker?.cancel()
         playerManager.release()
         // RP4: lepas retriever capture (sinkron, tanpa coroutine).
@@ -579,6 +664,16 @@ class PlayerViewModel @Inject constructor(
             is PlayerEvent.Error -> {
                 _uiState.update {
                     it.copy(playerState = PlayerState.Error(event.message), isPlaying = false)
+                }
+            }
+            is PlayerEvent.AudioTracksChanged -> {
+                _uiState.update {
+                    if (it.audioItemId == event.itemId) it.copy(audioTracks = event.tracks) else it
+                }
+            }
+            is PlayerEvent.AudioTrackRestored -> {
+                _uiState.update {
+                    if (it.audioItemId == event.itemId) it.copy(audioTrackRestored = true) else it
                 }
             }
             is PlayerEvent.VideoSizeChanged -> {

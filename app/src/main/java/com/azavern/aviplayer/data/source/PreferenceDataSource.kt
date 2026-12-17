@@ -2,6 +2,8 @@ package com.azavern.aviplayer.data.source
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import com.azavern.aviplayer.data.model.AudioTrackScope
+import com.azavern.aviplayer.data.model.AudioTrackSettings
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
@@ -182,6 +184,33 @@ class PreferenceDataSource @Inject constructor(
 
     suspend fun updateControlLayoutJson(update: (String?) -> String) {
         dataStore.edit { prefs -> prefs[KEY_CONTROL_LAYOUT_JSON] = update(prefs[KEY_CONTROL_LAYOUT_JSON]) }
+    }
+
+    private val useVideoTracks = booleanPreferencesKey("audio_track_use_video")
+    private val useFolderTracks = booleanPreferencesKey("audio_track_use_folder")
+    private val useGlobalTracks = booleanPreferencesKey("audio_track_use_global")
+    private val trackScope = stringPreferencesKey("audio_track_default_scope")
+    private val globalLanguage = stringPreferencesKey("audio_track_global_language")
+
+    fun audioTrackSettings(): Flow<AudioTrackSettings> = dataStore.data.map(::readAudioTrackSettings)
+
+    private fun readAudioTrackSettings(prefs: Preferences): AudioTrackSettings = AudioTrackSettings(
+        useVideo = prefs[useVideoTracks] ?: true,
+        useFolder = prefs[useFolderTracks] ?: true,
+        useGlobal = prefs[useGlobalTracks] ?: true,
+        defaultScope = AudioTrackScope.entries.firstOrNull { it.name == prefs[trackScope] } ?: AudioTrackScope.FOLDER,
+        globalLanguage = prefs[globalLanguage]?.takeUnless { it == "auto" }
+    )
+
+    suspend fun updateAudioTrackSettings(update: (AudioTrackSettings) -> AudioTrackSettings) {
+        dataStore.edit { prefs ->
+            val value = update(readAudioTrackSettings(prefs))
+            prefs[useVideoTracks] = value.useVideo
+            prefs[useFolderTracks] = value.useFolder
+            prefs[useGlobalTracks] = value.useGlobal
+            prefs[trackScope] = value.defaultScope.name
+            prefs[globalLanguage] = value.globalLanguage ?: "auto"
+        }
     }
 
     fun getAudioConfig(): Flow<AudioConfig> = dataStore.data.map { prefs ->

@@ -3,9 +3,11 @@ package com.azavern.aviplayer.data.db
 import androidx.room3.AutoMigration
 import androidx.room3.Database
 import androidx.room3.RoomDatabase
+import com.azavern.aviplayer.data.db.dao.AudioTrackPreferenceDao
 import com.azavern.aviplayer.data.db.dao.PlaybackStateDao
 import com.azavern.aviplayer.data.db.dao.PlaylistDao
 import com.azavern.aviplayer.data.db.dao.PlaylistEntryDao
+import com.azavern.aviplayer.data.db.entity.AudioTrackPreferenceEntity
 import com.azavern.aviplayer.data.db.entity.PlaybackStateEntity
 import com.azavern.aviplayer.data.db.entity.PlaylistEntity
 import com.azavern.aviplayer.data.db.entity.PlaylistEntryEntity
@@ -25,15 +27,19 @@ import com.azavern.aviplayer.data.db.entity.PlaylistEntryEntity
     entities = [
         PlaybackStateEntity::class,
         PlaylistEntity::class,
-        PlaylistEntryEntity::class
+        PlaylistEntryEntity::class,
+        AudioTrackPreferenceEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
     autoMigrations = [
-        AutoMigration(from = 1, to = 2)
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3)
     ]
 )
 abstract class AppDatabase : RoomDatabase() {
+
+    abstract fun audioTrackPreferenceDao(): AudioTrackPreferenceDao
 
     abstract fun playbackStateDao(): PlaybackStateDao
 

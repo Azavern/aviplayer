@@ -1,5 +1,9 @@
 package com.azavern.aviplayer.ui.customization
 
+import android.database.SQLException
+import com.azavern.aviplayer.data.model.AudioTrackScope
+import com.azavern.aviplayer.data.repository.AudioTrackRepository
+import kotlinx.coroutines.flow.catch
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.azavern.aviplayer.audio.AppAudioManager
@@ -33,7 +37,8 @@ class CustomizationViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val folderRepository: FolderRepository,
     private val playbackRepository: PlaybackRepository,
-    private val audio: AppAudioManager
+    private val audio: AppAudioManager,
+    private val audioTracksRepository: AudioTrackRepository
 ) : ViewModel() {
 
     /**
@@ -60,6 +65,16 @@ class CustomizationViewModel @Inject constructor(
     private var storedTheme = ThemeConfig.Default
 
     init {
+        viewModelScope.launch {
+            audioTracksRepository.settings.catch { audioTrackSettingsFailure(it) }.collect { settings ->
+                _uiState.update { it.copy(audioTrackSettings = settings) }
+            }
+        }
+        viewModelScope.launch {
+            audioTracksRepository.folders.catch { audioTrackSettingsFailure(it) }.collect { folders ->
+                _uiState.update { it.copy(storedFolderAudio = folders) }
+            }
+        }
         viewModelScope.launch {
             audio.state.collect { status -> _uiState.update { it.copy(audio = status) } }
         }
@@ -127,6 +142,46 @@ class CustomizationViewModel @Inject constructor(
 
     fun onTabSelected(tab: CustomizationTab) {
         _uiState.update { it.copy(activeTab = tab, selectedSlotA = null) }
+    }
+
+    fun setAudioTrackLayer(scope: AudioTrackScope, enabled: Boolean) = saveTrackSettings {
+        audioTracksRepository.updateSettings {
+            when (scope) {
+                AudioTrackScope.FILE -> it.copy(useVideo = enabled)
+                AudioTrackScope.FOLDER -> it.copy(useFolder = enabled)
+                AudioTrackScope.GLOBAL -> it.copy(useGlobal = enabled)
+            }
+        }
+    }
+
+    fun setDefaultAudioTrackScope(scope: AudioTrackScope) = saveTrackSettings {
+        audioTracksRepository.updateSettings { it.copy(defaultScope = scope) }
+    }
+
+    fun setGlobalAudioTrackLanguage(language: String?) = saveTrackSettings {
+        audioTracksRepository.updateSettings { it.copy(globalLanguage = language) }
+    }
+
+    fun clearFolderAudioTrack(key: String) = saveTrackSettings { audioTracksRepository.deleteFolder(key) }
+
+    fun resetVideoAudioTracks() = saveTrackSettings { audioTracksRepository.resetVideos() }
+
+    private fun saveTrackSettings(save: suspend () -> Unit) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(audioTrackSettingsFailed = false) }
+            try {
+                save()
+            } catch (error: IOException) {
+                audioTrackSettingsFailure(error)
+            } catch (error: SQLException) {
+                audioTrackSettingsFailure(error)
+            }
+        }
+    }
+
+    private fun audioTrackSettingsFailure(error: Throwable) {
+        if (error !is IOException && error !is SQLException) throw error
+        _uiState.update { it.copy(audioTrackSettingsFailed = true) }
     }
 
     fun onAudioEnabled(channel: AudioChannel, enabled: Boolean) {

@@ -1,10 +1,22 @@
 package com.azavern.aviplayer.player.core
 
 import android.content.Context
-import android.net.Uri
+import androidx.core.net.toUri
+import com.azavern.aviplayer.data.model.AudioTrackRules
+import android.os.Handler
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 
 /**
  * Jantung aplikasi (Blueprint Bagian 7): wrapper eksklusif untuk semua
@@ -18,10 +30,27 @@ import androidx.media3.exoplayer.ExoPlayer
  * pada [prepare] berikutnya — manager-nya yang berumur se-sesi,
  * bukan ExoPlayer-nya.
  */
+@OptIn(UnstableApi::class)
 class VideoPlayerManager(private val context: Context) {
 
     private var exoPlayer: ExoPlayer? = null
     private var eventListener: PlayerEventListener? = null
+    private var itemId: Long? = null
+    private var mediaId: String? = null
+    private var prepareCount = 0L
+    private var selectedAudioOverride: TrackSelectionOverride? = null
+    private var audioOptions = emptyList<AudioSelection>()
+    private var pendingAudioFallback: AudioFallback? = null
+    private var restoringAudio = false
+    private var pendingAudioRules: AudioTrackRules? = null
+
+    private data class AudioSelection(
+        val option: AudioTrackOption,
+        val format: Format,
+        val override: TrackSelectionOverride
+    )
+
+    private data class AudioFallback(val targetFormat: Format, val previous: TrackSelectionOverride)
 
     /** Player aktif untuk VideoSurface; dibuat saat pertama dibutuhkan atau setelah release. */
     val player: ExoPlayer
@@ -38,14 +67,124 @@ class VideoPlayerManager(private val context: Context) {
         exoPlayer?.addListener(listener)
     }
 
-    fun prepare(videoPath: String, startPositionMs: Long) {
+    fun prepare(videoPath: String, startPositionMs: Long, itemId: Long, rules: AudioTrackRules) {
         val active = player
-        val mediaItem = MediaItem.fromUri(Uri.parse(videoPath))
-        active.setMediaItem(mediaItem)
-        active.seekTo(startPositionMs)
+        if (this.itemId != itemId) {
+            selectedAudioOverride = null
+            pendingAudioRules = rules
+        }
+        this.itemId = itemId
+        val newMediaId = (++prepareCount).toString()
+        mediaId = newMediaId
+        audioOptions = emptyList()
+        pendingAudioFallback = null
+        restoringAudio = false
+
+        val mediaItem = MediaItem.Builder().setUri(videoPath.toUri()).setMediaId(newMediaId).build()
+        active.setMediaItem(mediaItem, startPositionMs)
+        applyAudioOverride(active, selectedAudioOverride)
         active.prepare()
         active.playWhenReady = true
         isReleased = false
+    }
+
+    fun selectAudioTrack(id: String) {
+        val active = exoPlayer ?: return
+        if (active.currentMediaItem?.mediaId != mediaId || active.playerError != null) return
+        val target = audioOptions.firstOrNull { it.option.id == id && it.option.isSupported } ?: return
+        if (target.option.isSelected) return
+
+        val previous = audioOptions.firstOrNull { it.option.isSelected && it.option.isSupported }
+        restoringAudio = false
+        pendingAudioRules = null
+        pendingAudioFallback = previous?.let { AudioFallback(target.format, it.override) }
+        applyAudioOverride(active, target.override)
+    }
+
+    fun selectDefaultAudio() {
+        val active = exoPlayer ?: return
+        if (active.currentMediaItem?.mediaId != mediaId || active.playerError != null) return
+        pendingAudioRules = null
+        pendingAudioFallback = null
+        applyAudioOverride(active, null)
+    }
+
+    private fun applyAudioOverride(active: ExoPlayer, override: TrackSelectionOverride?) {
+        selectedAudioOverride = override
+        val parameters = active.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+        if (override != null) parameters.setOverrideForType(override)
+        active.trackSelectionParameters = parameters.build()
+    }
+
+    private fun eventMediaId(eventTime: AnalyticsListener.EventTime): String? {
+        if (eventTime.timeline.isEmpty) return null
+        return eventTime.timeline.getWindow(eventTime.windowIndex, Timeline.Window()).mediaItem.mediaId
+    }
+
+    private fun publishAudioTracks(eventId: String, tracks: Tracks) {
+        val currentItemId = itemId ?: return
+        val options = buildList {
+            tracks.groups.forEachIndexed { groupIndex, group ->
+                if (group.type != C.TRACK_TYPE_AUDIO) return@forEachIndexed
+                for (trackIndex in 0 until group.length) {
+                    val format = group.getTrackFormat(trackIndex)
+                    val option = AudioTrackOption(
+                        id = "$eventId:$groupIndex:$trackIndex",
+                        number = size + 1,
+                        label = format.label?.takeIf { it.isNotBlank() },
+                        language = format.language?.takeIf { it.isNotBlank() && !it.equals("und", true) },
+                        codec = format.codecs?.takeIf { it.isNotBlank() } ?: format.sampleMimeType,
+                        channelCount = format.channelCount.takeIf { it > 0 },
+                        isSupported = group.isTrackSupported(trackIndex),
+                        isSelected = group.isTrackSelected(trackIndex),
+                        isDefault = format.selectionFlags and C.SELECTION_FLAG_DEFAULT != 0,
+                        containerId = format.id
+                    )
+                    add(AudioSelection(option, format, TrackSelectionOverride(group.mediaTrackGroup, trackIndex)))
+                }
+            }
+        }
+        audioOptions = options
+        eventListener?.dispatch(PlayerEvent.AudioTracksChanged(currentItemId, options.map { it.option }))
+        if (exoPlayer?.playbackState == Player.STATE_READY && tracks.groups.isNotEmpty()) {
+            pendingAudioRules?.let { rules ->
+                pendingAudioRules = null
+                resolveAudioTrack(rules, options.map { it.option })?.let { selectAudioTrack(it.id) }
+            }
+        }
+    }
+
+    private fun handlePlaybackError(active: ExoPlayer, eventId: String?, error: PlaybackException) {
+        val currentMediaId = mediaId ?: return
+        if (eventId != null && eventId != currentMediaId) return
+        val fallback = pendingAudioFallback
+        pendingAudioFallback = null
+        restoringAudio = false
+        val rendererError = error as? ExoPlaybackException
+        val failedFormat = rendererError?.rendererFormat
+        val isAudioDecoderFailure = rendererError?.type == ExoPlaybackException.TYPE_RENDERER &&
+            rendererError.rendererIndex in 0 until active.rendererCount &&
+            active.getRendererType(rendererError.rendererIndex) == C.TRACK_TYPE_AUDIO &&
+            error.errorCode in PlaybackException.ERROR_CODE_DECODER_INIT_FAILED..
+                PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED
+
+        val isDifferentFormat = failedFormat != null && fallback != null &&
+            (failedFormat.sampleMimeType != fallback.targetFormat.sampleMimeType ||
+                (failedFormat.id != null && fallback.targetFormat.id != null && failedFormat.id != fallback.targetFormat.id))
+        if (eventId == null || fallback == null || !isAudioDecoderFailure || isDifferentFormat) {
+            eventListener?.dispatch(PlayerEvent.Error(error.message ?: "Kesalahan pemutaran"))
+            return
+        }
+
+        // Retry on the same item after the current Media3 error callback completes.
+        val position = active.currentPosition
+        Handler(active.applicationLooper).post {
+            if (exoPlayer !== active || mediaId != currentMediaId || active.playerError !== error) return@post
+            restoringAudio = true
+            applyAudioOverride(active, fallback.previous)
+            active.seekTo(position.coerceAtLeast(0L))
+            active.prepare()
+        }
     }
 
     fun play() {
@@ -108,6 +247,10 @@ class VideoPlayerManager(private val context: Context) {
 
     /** Lepas player sepenuhnya. Aman dipanggil lebih dari sekali. */
     fun release() {
+        mediaId = null
+        audioOptions = emptyList()
+        pendingAudioFallback = null
+        restoringAudio = false
         val active = exoPlayer ?: run {
             isReleased = true
             return
@@ -123,5 +266,28 @@ class VideoPlayerManager(private val context: Context) {
         ExoPlayer.Builder(context).build().also { created ->
             exoPlayer = created
             eventListener?.let { created.addListener(it) }
+            created.addAnalyticsListener(object : AnalyticsListener {
+                override fun onTracksChanged(eventTime: AnalyticsListener.EventTime, tracks: Tracks) {
+                    val eventId = eventMediaId(eventTime) ?: return
+                    if (exoPlayer === created && eventId == mediaId) publishAudioTracks(eventId, tracks)
+                }
+
+                override fun onPlaybackStateChanged(eventTime: AnalyticsListener.EventTime, state: Int) {
+                    val eventId = eventMediaId(eventTime) ?: return
+                    val currentItemId = itemId ?: return
+                    if (exoPlayer !== created || eventId != mediaId || state != Player.STATE_READY) return
+                    publishAudioTracks(eventId, created.currentTracks)
+                    if (restoringAudio) {
+                        restoringAudio = false
+                        if (audioOptions.any { it.option.isSelected && it.override == selectedAudioOverride }) {
+                            eventListener?.dispatch(PlayerEvent.AudioTrackRestored(currentItemId))
+                        }
+                    }
+                }
+
+                override fun onPlayerError(eventTime: AnalyticsListener.EventTime, error: PlaybackException) {
+                    if (exoPlayer === created) handlePlaybackError(created, eventMediaId(eventTime), error)
+                }
+            })
         }
 }

@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.media3.exoplayer.ExoPlayer
+import com.azavern.aviplayer.data.model.AudioTrackScope
 import com.azavern.aviplayer.data.model.ControlSlot
 import com.azavern.aviplayer.data.model.PlaybackMode
 import com.azavern.aviplayer.player.core.PlayerState
@@ -99,6 +100,7 @@ fun PlayerScreen(
     onMuteClick: () -> Unit,
     onLockClick: () -> Unit,
     onPlaybackModeSelected: (PlaybackMode) -> Unit,
+    onAudioTrackSelected: (AudioTrackScope, String?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     // Lencana hasil capture tampil ±1,5 detik, lalu state dibersihkan
@@ -118,6 +120,7 @@ fun PlayerScreen(
 
     // ---- Sembunyi otomatis kontrol ----
     var controlsVisible by remember { mutableStateOf(true) }
+    var audioPickerOpen by remember(uiState.audioItemId, uiState.isLocked) { mutableStateOf(false) }
     var lastInteractionAt by remember { mutableLongStateOf(System.currentTimeMillis()) }
     fun noteInteraction() {
         lastInteractionAt = System.currentTimeMillis()
@@ -134,9 +137,9 @@ fun PlayerScreen(
     // Sedang berjalan + kontrol tampil → sembunyikan sesudah jeda
     // tanpa interaksi; setiap interaksi mengulang hitungan dari awal.
     LaunchedEffect(
-        uiState.isPlaying, controlsVisible, lastInteractionAt, uiState.seekPreviewMs
+        uiState.isPlaying, controlsVisible, lastInteractionAt, uiState.seekPreviewMs, audioPickerOpen
     ) {
-        if (uiState.isPlaying && controlsVisible) {
+        if (uiState.isPlaying && controlsVisible && !audioPickerOpen) {
             delay(Constants.AUTO_HIDE_CONTROLS_DELAY_MS)
             controlsVisible = false
         }
@@ -280,6 +283,7 @@ fun PlayerScreen(
                 onBackClick = onBackClick,
                 playbackMode = uiState.playbackMode,
                 onPlaybackModeSelected = onPlaybackModeSelected,
+                onOpenAudioTracks = { if (!uiState.isLocked) audioPickerOpen = true },
                 volumeLevel = uiState.volumeLevel,
                 brightnessLevel = uiState.brightnessLevel,
                 onVolumeChange = { noteInteraction(); onVolumeChange(it) },
@@ -324,6 +328,22 @@ fun PlayerScreen(
                     modifier = Modifier.size(26.dp)
                 )
             }
+        }
+
+        if (audioPickerOpen && !uiState.isLocked) {
+            AudioTrackPicker(
+                tracks = uiState.audioTracks,
+                loadFailed = uiState.playerState is PlayerState.Error,
+                restored = uiState.audioTrackRestored,
+                defaultScope = uiState.audioTrackScope,
+                folderAvailable = uiState.audioTrackFolderAvailable,
+                preferencesFailed = uiState.audioPreferencesFailed,
+                onTrackSelected = onAudioTrackSelected,
+                onDismiss = {
+                    audioPickerOpen = false
+                    noteInteraction()
+                }
+            )
         }
 
         // Gugus bawah (seekbar + tombol): meluncur ke bawah keluar

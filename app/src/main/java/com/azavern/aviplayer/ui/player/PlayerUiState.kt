@@ -1,10 +1,12 @@
 package com.azavern.aviplayer.ui.player
 
 import android.net.Uri
+import com.azavern.aviplayer.data.model.AudioTrackScope
 import com.azavern.aviplayer.data.model.OrientationMode
 import com.azavern.aviplayer.data.model.PlaybackMode
 import com.azavern.aviplayer.data.model.PlayerUiConfig
 import com.azavern.aviplayer.data.model.ThemeConfig
+import com.azavern.aviplayer.player.core.AudioTrackOption
 import com.azavern.aviplayer.player.core.PlayerState
 
 /** Hasil tangkapan frame terakhir (Milestone 6). */
@@ -25,6 +27,12 @@ data class PlayerUiState(
     val videoTitle: String = "",
     val videoPath: String = "",
     val videoId: String = "",
+    val audioItemId: Long = 0L,
+    val audioTracks: List<AudioTrackOption>? = null,
+    val audioTrackRestored: Boolean = false,
+    val audioTrackScope: AudioTrackScope = AudioTrackScope.FOLDER,
+    val audioTrackFolderAvailable: Boolean = true,
+    val audioPreferencesFailed: Boolean = false,
     /** Rasio aspek video (lebar/tinggi); null sampai ukuran video diketahui. */
     val videoAspectRatio: Float? = null,
     /** Mode orientasi runtime (Bagian 10F), diterapkan Activity sebagai requestedOrientation. */

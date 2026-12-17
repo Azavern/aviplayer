@@ -452,6 +452,8 @@ Mengikuti PRD (FR-CST-02) dan nilai bawaan model konfigurasi:
 ### 7.4a Panel titik tiga
 Menu **Pengaturan pemutaran** tetap menempel pada titik tiga kanan atas. Panel berisi **Volume**, **Kecerahan**, lalu empat **Mode pemutaran** dengan urutan Ulang Semua, Ulang Satu Video, Acak Semua, dan Sekali Putar, Lalu Tutup. Mode aktif ditandai garis tepi dan status pilihan untuk pembaca layar. Panel bisa digulir jika ruang vertikal terbatas.
 
+Baris **Trek Audio** membuka dialog terpisah. Dialog menampilkan trek aktif, bahasa, codec, kanal, dan alasan trek yang tidak bisa dipilih. Video tanpa audio dan video dengan satu trek punya keterangan masing-masing. Cakupan **File ini**, **Folder ini**, atau **Global** menentukan tempat pilihan disimpan. Secara otomatis, player mencoba preferensi video, folder asal, bahasa global, lalu trek bawaan file. Auto melewati lapisan yang lebih umum. Untuk trek tanpa kode bahasa, pilihan hanya bisa disimpan ke File ini. Layar Kustomisasi → **Trek Audio** mengatur toggle, cakupan bawaan, bahasa global, serta penghapusan preferensi folder atau video. Dialog tidak dapat dibuka saat LOCK aktif.
+
 ### 7.5 Seek bar kustom
 - **Bukan** slider M3 bawaan; dibuat kustom agar warna dapat diatur penuh. Datar (tanpa bayangan) karena berada di atas video.
 - *Track* latar: warna sekunder redup. *Track* progres: **warna aksen** tema. *Thumb* dapat diseret.

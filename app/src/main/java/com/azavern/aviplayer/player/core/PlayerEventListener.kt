@@ -1,6 +1,5 @@
 package com.azavern.aviplayer.player.core
 
-import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 
@@ -13,6 +12,8 @@ sealed class PlayerEvent {
     data class PlaybackStateChanged(val playbackState: Int) : PlayerEvent()
     data class IsPlayingChanged(val isPlaying: Boolean) : PlayerEvent()
     data class Error(val message: String) : PlayerEvent()
+    data class AudioTracksChanged(val itemId: Long, val tracks: List<AudioTrackOption>) : PlayerEvent()
+    data class AudioTrackRestored(val itemId: Long) : PlayerEvent()
     data class VideoSizeChanged(val videoSize: VideoSize) : PlayerEvent()
     data class PositionDiscontinuity(val reason: Int) : PlayerEvent()
 }
@@ -34,9 +35,7 @@ class PlayerEventListener(
         onEvent(PlayerEvent.IsPlayingChanged(isPlaying))
     }
 
-    override fun onPlayerError(error: PlaybackException) {
-        onEvent(PlayerEvent.Error(error.message ?: "Kesalahan pemutaran"))
-    }
+    internal fun dispatch(event: PlayerEvent) = onEvent(event)
 
     override fun onVideoSizeChanged(videoSize: VideoSize) {
         onEvent(PlayerEvent.VideoSizeChanged(videoSize))

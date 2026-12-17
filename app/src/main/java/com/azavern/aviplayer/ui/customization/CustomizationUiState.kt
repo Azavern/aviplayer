@@ -1,6 +1,8 @@
 package com.azavern.aviplayer.ui.customization
 
 import com.azavern.aviplayer.audio.AppAudioState
+import com.azavern.aviplayer.data.model.AudioTrackSettings
+import com.azavern.aviplayer.data.model.StoredFolderAudio
 import com.azavern.aviplayer.data.model.ControlLayoutConfig
 import com.azavern.aviplayer.data.model.FolderItem
 import com.azavern.aviplayer.data.model.FolderVisibilityConfig
@@ -9,7 +11,7 @@ import com.azavern.aviplayer.data.model.ThemeConfig
 import com.azavern.aviplayer.data.model.TitleConfig
 
 /** Tab yang tersedia di layar Kustomisasi (Milestone 7 + 8 + 9). */
-enum class CustomizationTab { TITLE, CONTROLS, THEME, WHITELIST, AUDIO }
+enum class CustomizationTab { TITLE, CONTROLS, THEME, WHITELIST, AUDIO, AUDIO_TRACKS }
 
 /** State layar Kustomisasi (Blueprint Bagian 7). */
 data class CustomizationUiState(
@@ -30,5 +32,8 @@ data class CustomizationUiState(
     val selectedSlotA: CustomizationViewModel.SlotPosition? = null,
     val audio: AppAudioState = AppAudioState(),
     val audioSaveFailed: Boolean = false,
+    val audioTrackSettings: AudioTrackSettings? = null,
+    val storedFolderAudio: List<StoredFolderAudio> = emptyList(),
+    val audioTrackSettingsFailed: Boolean = false,
     val isLoading: Boolean = true
 )

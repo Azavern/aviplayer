@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,7 +58,8 @@ internal fun PlayerSettingsMenu(
     brightness: Float,
     onBrightnessChange: (Float) -> Unit,
     playbackMode: PlaybackMode,
-    onPlaybackModeSelected: (PlaybackMode) -> Unit
+    onPlaybackModeSelected: (PlaybackMode) -> Unit,
+    onOpenAudioTracks: (() -> Unit)?
 ) {
     val colors = MaterialTheme.colorScheme
     DropdownMenu(
@@ -97,6 +99,10 @@ internal fun PlayerSettingsMenu(
                 modifier = Modifier.padding(bottom = 8.dp)
             )
             PlaybackModeChoices(playbackMode, onPlaybackModeSelected)
+        }
+        if (onOpenAudioTracks != null) {
+            HorizontalDivider()
+            DropdownMenuItem(text = { Text(stringResource(R.string.player_audio_tracks)) }, onClick = onOpenAudioTracks)
         }
     }
 }

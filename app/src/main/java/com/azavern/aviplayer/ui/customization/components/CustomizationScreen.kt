@@ -81,6 +81,7 @@ fun CustomizationScreen(
                         CustomizationTab.THEME -> R.string.customization_tab_theme
                         CustomizationTab.WHITELIST -> R.string.customization_tab_whitelist
                         CustomizationTab.AUDIO -> R.string.customization_tab_audio
+                        CustomizationTab.AUDIO_TRACKS -> R.string.player_audio_tracks
                     }
                     Tab(
                         selected = selected,
@@ -127,6 +128,16 @@ fun CustomizationScreen(
                         config = uiState.folderVisibilityConfig,
                         allFolders = uiState.allFolders,
                         onConfigChanged = viewModel::onFolderVisibilityChanged
+                    )
+                    CustomizationTab.AUDIO_TRACKS -> AudioTrackSettingsPage(
+                        settings = uiState.audioTrackSettings,
+                        folders = uiState.storedFolderAudio,
+                        failed = uiState.audioTrackSettingsFailed,
+                        onLayer = viewModel::setAudioTrackLayer,
+                        onDefaultScope = viewModel::setDefaultAudioTrackScope,
+                        onGlobalLanguage = viewModel::setGlobalAudioTrackLanguage,
+                        onClearFolder = viewModel::clearFolderAudioTrack,
+                        onResetVideos = viewModel::resetVideoAudioTracks
                     )
                     CustomizationTab.AUDIO -> AudioEditor(
                         audio = uiState.audio,
