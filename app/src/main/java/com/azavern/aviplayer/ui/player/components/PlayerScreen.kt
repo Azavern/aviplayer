@@ -1,5 +1,6 @@
 package com.azavern.aviplayer.ui.player.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -26,6 +28,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -35,8 +41,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.media3.exoplayer.ExoPlayer
 import com.azavern.aviplayer.data.model.AudioTrackScope
@@ -47,6 +62,8 @@ import com.azavern.aviplayer.ui.player.CaptureResult
 import com.azavern.aviplayer.ui.player.PlayerUiState
 import com.azavern.aviplayer.utils.Constants
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.rememberCoroutineScope
 
 /**
  * Layar Player — mengikuti referensi Veo (2026-11-04): permukaan video
@@ -101,6 +118,7 @@ fun PlayerScreen(
     onLockClick: () -> Unit,
     onPlaybackModeSelected: (PlaybackMode) -> Unit,
     onAudioTrackSelected: (AudioTrackScope, String?) -> Unit,
+    onResumeAfterPopup: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
     // Lencana hasil capture tampil ±1,5 detik, lalu state dibersihkan
@@ -120,7 +138,26 @@ fun PlayerScreen(
 
     // ---- Sembunyi otomatis kontrol ----
     var controlsVisible by remember { mutableStateOf(true) }
-    var audioPickerOpen by remember(uiState.audioItemId, uiState.isLocked) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val tapTimeout = LocalViewConfiguration.current.doubleTapTimeoutMillis
+    val popup = remember(scope, tapTimeout, uiState.audioItemId, uiState.isLocked) {
+        PlayerPopupState(scope, tapTimeout)
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, popup) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) popup.reset()
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            popup.reset()
+        }
+    }
+    BackHandler(enabled = popup.handlesBack) { popup.back() }
+
+    var settingsAnchor by remember { mutableStateOf(Offset.Zero) }
+    val settingsTriggerFocus = remember { FocusRequester() }
     var lastInteractionAt by remember { mutableLongStateOf(System.currentTimeMillis()) }
     fun noteInteraction() {
         lastInteractionAt = System.currentTimeMillis()
@@ -137,11 +174,11 @@ fun PlayerScreen(
     // Sedang berjalan + kontrol tampil → sembunyikan sesudah jeda
     // tanpa interaksi; setiap interaksi mengulang hitungan dari awal.
     LaunchedEffect(
-        uiState.isPlaying, controlsVisible, lastInteractionAt, uiState.seekPreviewMs, audioPickerOpen
+        uiState.isPlaying, controlsVisible, lastInteractionAt, uiState.seekPreviewMs, popup.blocksPlayer
     ) {
-        if (uiState.isPlaying && controlsVisible && !audioPickerOpen) {
+        if (uiState.isPlaying && controlsVisible && !popup.blocksPlayer) {
             delay(Constants.AUTO_HIDE_CONTROLS_DELAY_MS)
-            controlsVisible = false
+            if (!popup.blocksPlayer) controlsVisible = false
         }
     }
 
@@ -191,204 +228,261 @@ fun PlayerScreen(
     // area; saat terkunci hanya wadah itulah yang tetap dirender.
     val titleMeasurements = remember { TitleMeasurements() }
     val lockInTopBar = ControlSlot.LOCK in layout.topRightSlots
+    val topVisibility = remember { MutableTransitionState(!uiState.isLocked) }
+    val bottomVisibility = remember { MutableTransitionState(!uiState.isLocked) }
+    SideEffect {
+        topVisibility.targetState = if (uiState.isLocked) lockButtonVisible && lockInTopBar else controlsVisible
+        bottomVisibility.targetState = if (uiState.isLocked) lockButtonVisible && !lockInTopBar else controlsVisible
+    }
+
+    LaunchedEffect(popup, popup.closing) {
+        if (popup.closing) {
+            snapshotFlow { popup.visibility.isFullyHidden }.first { it }
+            if (popup.closing) popup.finishClosing()
+        }
+    }
+    LaunchedEffect(popup, popup.resumeAfterClosing) {
+        if (popup.resumeAfterClosing) {
+            snapshotFlow { !popup.closing }.first { it }
+            if (!popup.resumeAfterClosing) return@LaunchedEffect
+            controlsVisible = false
+            snapshotFlow { topVisibility.isFullyHidden && bottomVisibility.isFullyHidden }.first { it }
+            if (popup.resumeAfterClosing && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                onResumeAfterPopup(uiState.audioItemId)
+            }
+            popup.finishResume()
+        }
+    }
+    LaunchedEffect(popup, popup.blocksPlayer) {
+        if (!popup.blocksPlayer && popup.takeTriggerFocus() && controlsVisible) {
+            withFrameNanos { }
+            if (!popup.blocksPlayer && controlsVisible) settingsTriggerFocus.requestFocus()
+        }
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
     ) {
-        VideoSurface(
-            player = player,
-            screenRatioMode = uiState.screenRatioMode,
-            modifier = Modifier.fillMaxSize()
-        )
-
-        // Lapisan gesture Milestone 5: di atas video, di bawah kontrol,
-        // sehingga tombol tetap menerima sentuhannya sendiri. Saat
-        // TERKUNCI lapisan ini diganti penangkap ketuk polos yang
-        // satu-satunya fungsinya memunculkan lagi tombol buka kunci.
-        if (uiState.isLocked) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(Unit) {
-                        detectTapGestures { lockButtonVisible = true }
+        Box(
+            Modifier.fillMaxSize().then(
+                if (popup.blocksPlayer) Modifier.clearAndSetSemantics { } else Modifier
+            ).pointerInput(popup) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (popup.blocksPlayer) event.changes.forEach { it.consume() }
                     }
-            )
-        } else {
-            GestureOverlay(
-                uiState = uiState,
-                controlsVisible = controlsVisible,
-                onBrightnessChange = { noteInteraction(); onBrightnessChange(it) },
-                onVolumeChange = { noteInteraction(); onVolumeChange(it) },
-                // RP1: aksi gesture (pause/skip/seek) TIDAK memakai
-                // noteInteraction() — aksi-aksi ini tidak boleh
-                // membangunkan kontrol. Yang membangunkan hanya
-                // ketuk tunggal (onSingleTap di bawah). Drag
-                // kecerahan/volume tetap memakai noteInteraction
-                // (kata Veo keduanya "aman-aman").
-                onSeekPreview = onSeekPreview,
-                onSeekCommit = onSeekCommit,
-                onSeekClear = onSeekClear,
-                onSeekForward = onGestureSeekForward,
-                onSeekBackward = onGestureSeekBackward,
-                onTogglePlayPause = onTogglePlayPause,
-                onSingleTap = {
-                    controlsVisible = !controlsVisible
-                    noteInteraction()
-                },
-                // RP5: hold-speed TIDAK memakai noteInteraction() —
-                // menahan tidak boleh membangunkan kontrol (aturan RP1).
-                onHoldSpeedChange = onSetPlaybackSpeed,
+                }
+            }
+        ) {
+            VideoSurface(
+                player = player,
+                screenRatioMode = uiState.screenRatioMode,
                 modifier = Modifier.fillMaxSize()
             )
-        }
 
-        when (val state = uiState.playerState) {
-            PlayerState.Loading -> CircularProgressIndicator(
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.align(Alignment.Center)
-            )
-            is PlayerState.Error -> Text(
-                text = state.message,
-                color = Color.White,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = 24.dp)
-            )
-            else -> Unit
-        }
-
-        // Bar atas: meluncur ke atas keluar layar saat kontrol
-        // sembunyi. Saat TERKUNCI bar hanya tampil bila slot LOCK
-        // tinggal di kanan atas, dan isinya digelapkan kecuali
-        // tombol LOCK di slotnya sendiri (lockedOnly).
-        AnimatedVisibility(
-            visible = if (uiState.isLocked) {
-                lockButtonVisible && lockInTopBar
-            } else {
-                controlsVisible
-            },
-            enter = slideInVertically { -it } + fadeIn(),
-            exit = slideOutVertically { -it } + fadeOut(),
-            modifier = Modifier.align(Alignment.TopCenter)
-        ) {
-            TitleDisplay(
-                title = uiState.videoTitle,
-                titleConfig = uiState.playerUiConfig.titleConfig,
-                topRightSlots = layout.topRightSlots,
-                uiState = uiState,
-                actions = controlActions,
-                onBackClick = onBackClick,
-                playbackMode = uiState.playbackMode,
-                onPlaybackModeSelected = onPlaybackModeSelected,
-                onOpenAudioTracks = { if (!uiState.isLocked) audioPickerOpen = true },
-                volumeLevel = uiState.volumeLevel,
-                brightnessLevel = uiState.brightnessLevel,
-                onVolumeChange = { noteInteraction(); onVolumeChange(it) },
-                onBrightnessChange = { noteInteraction(); onBrightnessChange(it) },
-                measurements = titleMeasurements,
-                lockedOnly = uiState.isLocked
-            )
-        }
-
-        // Notifikasi hasil capture (perintah Veo 2026-11-04, mengganti
-        // Snackbar kotak teks): lingkaran berisi centang (atau silang
-        // bila gagal) yang menempel di tepi kanan layar, nyaris keluar
-        // — hanya disisakan margin beberapa piksel. Meluncur masuk
-        // dari kanan dan menghilang sendiri. Posisinya diturunkan
-        // merapat ke seekbar (perintah Veo 2026-11-08): tepat di atas
-        // seekbar dengan jarak ±10dp — tepi bawah lencana 106dp dari
-        // bawah layar (gugus tombol 62 + tinggi seekbar 48 − geser
-        // turun seekbar 14 + jarak 10).
-        AnimatedVisibility(
-            visible = uiState.captureResult != null,
-            enter = slideInHorizontally { it } + fadeIn(),
-            exit = slideOutHorizontally { it } + fadeOut(),
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 6.dp, bottom = 106.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.55f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (lastCaptureResult is CaptureResult.Success) {
-                        Icons.Filled.Check
-                    } else {
-                        Icons.Filled.Close
-                    },
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(26.dp)
+            // Lapisan gesture Milestone 5: di atas video, di bawah kontrol,
+            // sehingga tombol tetap menerima sentuhannya sendiri. Saat
+            // TERKUNCI lapisan ini diganti penangkap ketuk polos yang
+            // satu-satunya fungsinya memunculkan lagi tombol buka kunci.
+            if (uiState.isLocked) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) {
+                            detectTapGestures { lockButtonVisible = true }
+                        }
                 )
+            } else {
+                GestureOverlay(
+                    uiState = uiState,
+                    controlsVisible = controlsVisible,
+                    onBrightnessChange = { noteInteraction(); onBrightnessChange(it) },
+                    onVolumeChange = { noteInteraction(); onVolumeChange(it) },
+                    // RP1: aksi gesture (pause/skip/seek) TIDAK memakai
+                    // noteInteraction() — aksi-aksi ini tidak boleh
+                    // membangunkan kontrol. Yang membangunkan hanya
+                    // ketuk tunggal (onSingleTap di bawah). Drag
+                    // kecerahan/volume tetap memakai noteInteraction
+                    // (kata Veo keduanya "aman-aman").
+                    onSeekPreview = onSeekPreview,
+                    onSeekCommit = onSeekCommit,
+                    onSeekClear = onSeekClear,
+                    onSeekForward = onGestureSeekForward,
+                    onSeekBackward = onGestureSeekBackward,
+                    onTogglePlayPause = onTogglePlayPause,
+                    onSingleTap = {
+                        controlsVisible = !controlsVisible
+                        noteInteraction()
+                    },
+                    // RP5: hold-speed TIDAK memakai noteInteraction() —
+                    // menahan tidak boleh membangunkan kontrol (aturan RP1).
+                    onHoldSpeedChange = onSetPlaybackSpeed,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            when (val state = uiState.playerState) {
+                PlayerState.Loading -> CircularProgressIndicator(
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+                is PlayerState.Error -> Text(
+                    text = state.message,
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 24.dp)
+                )
+                else -> Unit
+            }
+
+            // Bar atas: meluncur ke atas keluar layar saat kontrol
+            // sembunyi. Saat TERKUNCI bar hanya tampil bila slot LOCK
+            // tinggal di kanan atas, dan isinya digelapkan kecuali
+            // tombol LOCK di slotnya sendiri (lockedOnly).
+            AnimatedVisibility(
+                visibleState = topVisibility,
+                enter = slideInVertically { -it } + fadeIn(),
+                exit = slideOutVertically { -it } + fadeOut(),
+                modifier = Modifier.align(Alignment.TopCenter)
+            ) {
+                TitleDisplay(
+                    title = uiState.videoTitle,
+                    titleConfig = uiState.playerUiConfig.titleConfig,
+                    topRightSlots = layout.topRightSlots,
+                    uiState = uiState,
+                    actions = controlActions,
+                    onBackClick = onBackClick,
+                    onOpenSettings = {
+                        if (!uiState.isLocked) {
+                            controlsVisible = true
+                            noteInteraction()
+                            popup.open(PlayerPopup.SETTINGS)
+                        }
+                    },
+                    onSettingsAnchor = { settingsAnchor = it },
+                    settingsButtonModifier = Modifier.focusRequester(settingsTriggerFocus),
+                    measurements = titleMeasurements,
+                    lockedOnly = uiState.isLocked
+                )
+            }
+
+            // Notifikasi hasil capture (perintah Veo 2026-11-04, mengganti
+            // Snackbar kotak teks): lingkaran berisi centang (atau silang
+            // bila gagal) yang menempel di tepi kanan layar, nyaris keluar
+            // — hanya disisakan margin beberapa piksel. Meluncur masuk
+            // dari kanan dan menghilang sendiri. Posisinya diturunkan
+            // merapat ke seekbar (perintah Veo 2026-11-08): tepat di atas
+            // seekbar dengan jarak ±10dp — tepi bawah lencana 106dp dari
+            // bawah layar (gugus tombol 62 + tinggi seekbar 48 − geser
+            // turun seekbar 14 + jarak 10).
+            AnimatedVisibility(
+                visible = uiState.captureResult != null,
+                enter = slideInHorizontally { it } + fadeIn(),
+                exit = slideOutHorizontally { it } + fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 6.dp, bottom = 106.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.55f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (lastCaptureResult is CaptureResult.Success) {
+                            Icons.Filled.Check
+                        } else {
+                            Icons.Filled.Close
+                        },
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            }
+
+            // Gugus bawah (seekbar + tombol): meluncur ke bawah keluar
+            // layar saat kontrol sembunyi. Saat TERKUNCI gugus hanya
+            // tampil bila slot LOCK tinggal di sini; seekbar diganti
+            // ruang kosong setinggi dirinya dan tombol lain jadi
+            // spacer (lockedOnly), jadi LOCK tetap persis di slotnya.
+            AnimatedVisibility(
+                visibleState = bottomVisibility,
+                enter = slideInVertically { it } + fadeIn(),
+                exit = slideOutVertically { it } + fadeOut(),
+                modifier = Modifier.align(Alignment.BottomCenter)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    if (uiState.isLocked) {
+                        // Ruang kosong setinggi seekbar (Slider Material
+                        // 48dp) supaya baris tombol tidak bergeser.
+                        Box(Modifier.fillMaxWidth().height(48.dp))
+                    } else {
+                        // Seekbar digeser turun mendekati baris tombol
+                        // (perintah Veo 2026-11-07: ±50% dari jarak
+                        // semula). Offset hanya memindah gambar + area
+                        // sentuhnya, tinggi gugus tidak berubah;
+                        // besarnya di Constants.PLAYER_SEEK_BAR_DROP_DP.
+                        SeekBarComponent(
+                            positionMs = uiState.currentPositionMs,
+                            durationMs = uiState.durationMs,
+                            onSeekTo = { noteInteraction(); onSeekTo(it) },
+                            previewPositionMs = uiState.seekPreviewMs,
+                            modifier = Modifier.offset(
+                                y = Constants.PLAYER_SEEK_BAR_DROP_DP.dp
+                            )
+                        )
+                    }
+                    PlayerControls(
+                        layout = layout,
+                        uiState = uiState,
+                        actions = controlActions,
+                        lockedOnly = uiState.isLocked
+                    )
+                }
             }
         }
 
-        if (audioPickerOpen && !uiState.isLocked) {
-            AudioTrackPicker(
-                tracks = uiState.audioTracks,
-                loadFailed = uiState.playerState is PlayerState.Error,
-                restored = uiState.audioTrackRestored,
-                defaultScope = uiState.audioTrackScope,
-                folderAvailable = uiState.audioTrackFolderAvailable,
-                preferencesFailed = uiState.audioPreferencesFailed,
-                onTrackSelected = onAudioTrackSelected,
-                onDismiss = {
-                    audioPickerOpen = false
-                    noteInteraction()
-                }
-            )
-        }
-
-        // Gugus bawah (seekbar + tombol): meluncur ke bawah keluar
-        // layar saat kontrol sembunyi. Saat TERKUNCI gugus hanya
-        // tampil bila slot LOCK tinggal di sini; seekbar diganti
-        // ruang kosong setinggi dirinya dan tombol lain jadi
-        // spacer (lockedOnly), jadi LOCK tetap persis di slotnya.
-        AnimatedVisibility(
-            visible = if (uiState.isLocked) {
-                lockButtonVisible && !lockInTopBar
-            } else {
-                controlsVisible
-            },
-            enter = slideInVertically { it } + fadeIn(),
-            exit = slideOutVertically { it } + fadeOut(),
-            modifier = Modifier.align(Alignment.BottomCenter)
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                if (uiState.isLocked) {
-                    // Ruang kosong setinggi seekbar (Slider Material
-                    // 48dp) supaya baris tombol tidak bergeser.
-                    Box(Modifier.fillMaxWidth().height(48.dp))
-                } else {
-                    // Seekbar digeser turun mendekati baris tombol
-                    // (perintah Veo 2026-11-07: ±50% dari jarak
-                    // semula). Offset hanya memindah gambar + area
-                    // sentuhnya, tinggi gugus tidak berubah;
-                    // besarnya di Constants.PLAYER_SEEK_BAR_DROP_DP.
-                    SeekBarComponent(
-                        positionMs = uiState.currentPositionMs,
-                        durationMs = uiState.durationMs,
-                        onSeekTo = { noteInteraction(); onSeekTo(it) },
-                        previewPositionMs = uiState.seekPreviewMs,
-                        modifier = Modifier.offset(
-                            y = Constants.PLAYER_SEEK_BAR_DROP_DP.dp
-                        )
-                    )
-                }
-                PlayerControls(
-                    layout = layout,
-                    uiState = uiState,
-                    actions = controlActions,
-                    lockedOnly = uiState.isLocked
+        PlayerPopupHost(
+            state = popup,
+            settingsAnchor = settingsAnchor,
+            modifier = Modifier.matchParentSize()
+        ) { destination, focus ->
+            when (destination) {
+                PlayerPopup.SETTINGS -> PlayerSettingsMenu(
+                    volume = uiState.volumeLevel,
+                    onVolumeChange = { if (popup.acceptsPopupInput) onVolumeChange(it) },
+                    brightness = uiState.brightnessLevel,
+                    onBrightnessChange = { if (popup.acceptsPopupInput) onBrightnessChange(it) },
+                    playbackMode = uiState.playbackMode,
+                    onPlaybackModeSelected = { if (popup.acceptsPopupInput) onPlaybackModeSelected(it) },
+                    onOpenAudioTracks = { popup.open(PlayerPopup.AUDIO_TRACKS) },
+                    audioButtonModifier = Modifier.focusRequester(focus)
+                )
+                PlayerPopup.AUDIO_TRACKS -> AudioTrackPicker(
+                    tracks = uiState.audioTracks,
+                    loadFailed = uiState.playerState is PlayerState.Error,
+                    restored = uiState.audioTrackRestored,
+                    defaultScope = uiState.audioTrackScope,
+                    folderAvailable = uiState.audioTrackFolderAvailable,
+                    preferencesFailed = uiState.audioPreferencesFailed,
+                    onTrackSelected = { scope, trackId ->
+                        if (popup.acceptsPopupInput) onAudioTrackSelected(scope, trackId)
+                    },
+                    onDismiss = popup::closeAll,
+                    dismissButtonModifier = Modifier.focusRequester(focus)
                 )
             }
         }
     }
 }
+
+private val MutableTransitionState<Boolean>.isFullyHidden
+    get() = !targetState && !currentState && isIdle

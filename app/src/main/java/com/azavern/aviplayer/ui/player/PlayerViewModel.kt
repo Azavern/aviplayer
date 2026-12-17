@@ -246,6 +246,11 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
+    fun resumeAfterPopup(itemId: Long) {
+        val state = _uiState.value
+        if (state.audioItemId == itemId && !state.isLocked) playerManager.playIfPaused()
+    }
+
     fun play() {
         if (_uiState.value.playerState == PlayerState.Ended) {
             playerManager.seekTo(0L)

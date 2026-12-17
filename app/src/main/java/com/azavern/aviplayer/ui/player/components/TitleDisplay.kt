@@ -34,7 +34,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -47,7 +50,6 @@ import com.azavern.aviplayer.R
 import com.azavern.aviplayer.ui.theme.Inter
 import com.azavern.aviplayer.ui.theme.withTabularNumbers
 import com.azavern.aviplayer.data.model.ControlSlot
-import com.azavern.aviplayer.data.model.PlaybackMode
 import com.azavern.aviplayer.data.model.TitleConfig
 import com.azavern.aviplayer.ui.player.PlayerUiState
 import kotlinx.coroutines.delay
@@ -109,21 +111,16 @@ fun TitleDisplay(
     uiState: PlayerUiState,
     actions: PlayerControlActions,
     onBackClick: () -> Unit,
-    playbackMode: PlaybackMode,
-    onPlaybackModeSelected: (PlaybackMode) -> Unit,
-    volumeLevel: Float,
-    brightnessLevel: Float,
-    onVolumeChange: (Float) -> Unit,
-    onBrightnessChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
     lockedOnly: Boolean = false,
     measurements: TitleMeasurements = remember { TitleMeasurements() },
     previewOnly: Boolean = false,
     marqueePaused: Boolean = false,
-    onOpenAudioTracks: (() -> Unit)? = null
+    onOpenSettings: (() -> Unit)? = null,
+    onSettingsAnchor: (Offset) -> Unit = {},
+    settingsButtonModifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
-    var modeMenuOpen by remember { mutableStateOf(false) }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -186,7 +183,13 @@ fun TitleDisplay(
                 // Spacer polos pengganti titik tiga (jejak 48dp).
                 Box(Modifier.size(48.dp))
             } else {
-                IconButton(onClick = { modeMenuOpen = true }, enabled = !previewOnly) {
+                IconButton(
+                    onClick = { onOpenSettings?.invoke() },
+                    enabled = !previewOnly && onOpenSettings != null,
+                    modifier = settingsButtonModifier.onGloballyPositioned {
+                        onSettingsAnchor(it.positionInRoot() + Offset(it.size.width.toFloat(), it.size.height.toFloat()))
+                    }
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.MoreVert,
                         contentDescription = stringResource(R.string.player_action_playback_mode),
@@ -194,22 +197,6 @@ fun TitleDisplay(
                     )
                 }
             }
-            PlayerSettingsMenu(
-                expanded = modeMenuOpen && !lockedOnly,
-                onDismiss = { modeMenuOpen = false },
-                volume = volumeLevel,
-                onVolumeChange = onVolumeChange,
-                brightness = brightnessLevel,
-                onBrightnessChange = onBrightnessChange,
-                playbackMode = playbackMode,
-                onPlaybackModeSelected = onPlaybackModeSelected,
-                onOpenAudioTracks = onOpenAudioTracks?.let { open ->
-                    {
-                        modeMenuOpen = false
-                        open()
-                    }
-                }
-            )
         }
         // Kotak baterai + jam: tetap, paling pojok kanan atas.
         if (lockedOnly) {

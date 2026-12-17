@@ -1,6 +1,5 @@
 package com.azavern.aviplayer.ui.player.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -10,7 +9,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -20,7 +18,6 @@ import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -33,13 +30,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.azavern.aviplayer.R
 import com.azavern.aviplayer.data.model.PlaybackMode
 import com.azavern.aviplayer.ui.components.SettingsSlider
 
-private val PanelWidth = 272.dp
 private val ModeTapSize = 48.dp
 private val ModeSpacing = 4.dp
 private val PlaybackModeMenuOrder = listOf(
@@ -51,27 +46,17 @@ private val PlaybackModeMenuOrder = listOf(
 
 @Composable
 internal fun PlayerSettingsMenu(
-    expanded: Boolean,
-    onDismiss: () -> Unit,
     volume: Float,
     onVolumeChange: (Float) -> Unit,
     brightness: Float,
     onBrightnessChange: (Float) -> Unit,
     playbackMode: PlaybackMode,
     onPlaybackModeSelected: (PlaybackMode) -> Unit,
-    onOpenAudioTracks: (() -> Unit)?
+    onOpenAudioTracks: () -> Unit,
+    audioButtonModifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
-    DropdownMenu(
-        expanded = expanded,
-        onDismissRequest = onDismiss,
-        modifier = Modifier.width(PanelWidth),
-        shape = RoundedCornerShape(20.dp),
-        containerColor = colors.surface,
-        tonalElevation = 0.dp,
-        shadowElevation = 6.dp,
-        border = BorderStroke(Dp.Hairline, colors.outlineVariant)
-    ) {
+    Column(Modifier.padding(vertical = 8.dp)) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
         ) {
@@ -100,10 +85,12 @@ internal fun PlayerSettingsMenu(
             )
             PlaybackModeChoices(playbackMode, onPlaybackModeSelected)
         }
-        if (onOpenAudioTracks != null) {
-            HorizontalDivider()
-            DropdownMenuItem(text = { Text(stringResource(R.string.player_audio_tracks)) }, onClick = onOpenAudioTracks)
-        }
+        HorizontalDivider()
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.player_audio_tracks)) },
+            onClick = onOpenAudioTracks,
+            modifier = audioButtonModifier
+        )
     }
 }
 

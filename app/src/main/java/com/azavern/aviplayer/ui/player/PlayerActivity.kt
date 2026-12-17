@@ -138,7 +138,8 @@ class PlayerActivity : ComponentActivity() {
                     onMuteClick = viewModel::toggleMute,
                     onLockClick = viewModel::toggleLock,
                     onPlaybackModeSelected = viewModel::setPlaybackMode,
-                    onAudioTrackSelected = viewModel::selectAudioTrack
+                    onAudioTrackSelected = viewModel::selectAudioTrack,
+                    onResumeAfterPopup = viewModel::resumeAfterPopup
                 )
             }
         }

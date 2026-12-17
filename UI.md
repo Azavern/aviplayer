@@ -454,6 +454,8 @@ Menu **Pengaturan pemutaran** tetap menempel pada titik tiga kanan atas. Panel b
 
 Baris **Trek Audio** membuka dialog terpisah. Dialog menampilkan trek aktif, bahasa, codec, kanal, dan alasan trek yang tidak bisa dipilih. Video tanpa audio dan video dengan satu trek punya keterangan masing-masing. Cakupan **File ini**, **Folder ini**, atau **Global** menentukan tempat pilihan disimpan. Secara otomatis, player mencoba preferensi video, folder asal, bahasa global, lalu trek bawaan file. Auto melewati lapisan yang lebih umum. Untuk trek tanpa kode bahasa, pilihan hanya bisa disimpan ke File ini. Layar Kustomisasi → **Trek Audio** mengatur toggle, cakupan bawaan, bahasa global, serta penghapusan preferensi folder atau video. Dialog tidak dapat dibuka saat LOCK aktif.
 
+Panel titik tiga dan Trek Audio berbagi satu lapisan modal. Saat Trek Audio terbuka, panel digantikan sampai pengguna kembali. Back atau satu ketukan luar kembali satu tingkat. Dua ketukan luar menutup semua popup dan mempertahankan visibilitas kontrol serta status putar. Tiga ketukan luar menutup popup, menunggu animasi selesai, menyembunyikan kontrol, lalu melanjutkan item yang sama jika masih dijeda. Ketukan dipisahkan oleh jendela sekitar timeout double-tap sistem. Drag, multi-touch, dan sentuhan selama transisi tertahan di lapisan modal. Auto-hide dijeda saat lapisan modal aktif, dan meninggalkan player membuang stack serta aksi tertunda.
+
 ### 7.5 Seek bar kustom
 - **Bukan** slider M3 bawaan; dibuat kustom agar warna dapat diatur penuh. Datar (tanpa bayangan) karena berada di atas video.
 - *Track* latar: warna sekunder redup. *Track* progres: **warna aksen** tema. *Thumb* dapat diseret.

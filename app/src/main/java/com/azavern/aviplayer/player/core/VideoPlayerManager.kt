@@ -191,6 +191,11 @@ class VideoPlayerManager(private val context: Context) {
         exoPlayer?.play()
     }
 
+    fun playIfPaused() {
+        val active = exoPlayer ?: return
+        if (active.playbackState == Player.STATE_READY && !active.playWhenReady) active.play()
+    }
+
     fun pause() {
         exoPlayer?.pause()
     }

@@ -1,6 +1,8 @@
 package com.azavern.aviplayer.ui.player.components
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -9,7 +11,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,59 +45,59 @@ internal fun AudioTrackPicker(
     folderAvailable: Boolean,
     preferencesFailed: Boolean,
     onTrackSelected: (AudioTrackScope, String?) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    dismissButtonModifier: Modifier = Modifier
 ) {
     var scope by rememberSaveable(defaultScope) {
         mutableStateOf(if (!folderAvailable && defaultScope == AudioTrackScope.FOLDER) AudioTrackScope.FILE else defaultScope)
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.player_audio_tracks)) },
-        text = {
-            Column {
-                if (preferencesFailed) Text(stringResource(R.string.audio_track_preferences_failed))
-                when {
-                    loadFailed -> Text(stringResource(R.string.player_audio_load_failed))
-                    tracks == null -> Text(stringResource(R.string.player_audio_loading))
-                    tracks.isEmpty() -> Text(stringResource(R.string.player_audio_none))
-                    else -> {
-                        if (restored) {
-                            Text(stringResource(R.string.player_audio_restored))
-                        } else if (tracks.size == 1) {
-                            Text(stringResource(R.string.player_audio_single))
+    Column(Modifier.fillMaxWidth().padding(20.dp)) {
+        Text(stringResource(R.string.player_audio_tracks), style = MaterialTheme.typography.headlineSmall)
+        Column(Modifier.padding(top = 12.dp)) {
+            if (preferencesFailed) Text(stringResource(R.string.audio_track_preferences_failed))
+            when {
+                loadFailed -> Text(stringResource(R.string.player_audio_load_failed))
+                tracks == null -> Text(stringResource(R.string.player_audio_loading))
+                tracks.isEmpty() -> Text(stringResource(R.string.player_audio_none))
+                else -> {
+                    if (restored) {
+                        Text(stringResource(R.string.player_audio_restored))
+                    } else if (tracks.size == 1) {
+                        Text(stringResource(R.string.player_audio_single))
+                    }
+                    FlowRow(Modifier.selectableGroup()) {
+                        AudioTrackScope.entries.forEach { option ->
+                            FilterChip(
+                                selected = scope == option,
+                                onClick = { scope = option },
+                                label = { Text(stringResource(audioTrackScopeLabel(option))) },
+                                enabled = option != AudioTrackScope.FOLDER || folderAvailable
+                            )
                         }
-                        FlowRow(Modifier.selectableGroup()) {
-                            AudioTrackScope.entries.forEach { option ->
-                                FilterChip(
-                                    selected = scope == option,
-                                    onClick = { scope = option },
-                                    label = { Text(stringResource(audioTrackScopeLabel(option))) },
-                                    enabled = option != AudioTrackScope.FOLDER || folderAvailable
-                                )
-                            }
-                        }
-                        LazyColumn(Modifier.heightIn(max = TrackListMaxHeight).selectableGroup()) {
-                            if (tracks.any { it.isSupported }) {
-                                item {
-                                    TextButton(onClick = { onTrackSelected(scope, null) }) {
-                                        Text(stringResource(R.string.audio_track_auto))
-                                    }
+                    }
+                    LazyColumn(Modifier.heightIn(max = TrackListMaxHeight).selectableGroup()) {
+                        if (tracks.any { it.isSupported }) {
+                            item {
+                                TextButton(onClick = { onTrackSelected(scope, null) }) {
+                                    Text(stringResource(R.string.audio_track_auto))
                                 }
                             }
-                            items(tracks, key = { it.id }) { track ->
-                                val needsLanguage = scope != AudioTrackScope.FILE &&
-                                    normalizedAudioLanguage(track.language) == null
-                                AudioTrackRow(track, needsLanguage, onClick = { onTrackSelected(scope, track.id) })
-                            }
+                        }
+                        items(tracks, key = { it.id }) { track ->
+                            val needsLanguage = scope != AudioTrackScope.FILE &&
+                                normalizedAudioLanguage(track.language) == null
+                            AudioTrackRow(track, needsLanguage, onClick = { onTrackSelected(scope, track.id) })
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.player_audio_close)) }
         }
-    )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onDismiss, modifier = dismissButtonModifier) {
+                Text(stringResource(R.string.player_audio_close))
+            }
+        }
+    }
 }
 
 @Composable

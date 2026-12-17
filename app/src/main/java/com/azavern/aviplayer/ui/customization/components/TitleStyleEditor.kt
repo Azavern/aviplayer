@@ -57,7 +57,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.azavern.aviplayer.R
 import com.azavern.aviplayer.data.model.ControlSlot
-import com.azavern.aviplayer.data.model.PlaybackMode
 import com.azavern.aviplayer.data.model.TitleConfig
 import com.azavern.aviplayer.ui.components.SettingsSlider
 import com.azavern.aviplayer.ui.components.SolidColorPickerDialog
@@ -250,12 +249,6 @@ fun TitleStyleEditor(
                     uiState = PlayerUiState(),
                     actions = PreviewActions,
                     onBackClick = {},
-                    playbackMode = PlaybackMode.LOOP_ALL,
-                    onPlaybackModeSelected = {},
-                    volumeLevel = 0.7f,
-                    brightnessLevel = 0.7f,
-                    onVolumeChange = {},
-                    onBrightnessChange = {},
                     modifier = Modifier.clearAndSetSemantics { contentDescription = title },
                     previewOnly = true,
                     marqueePaused = controlsPressed || coolingDown || pickerOpen
