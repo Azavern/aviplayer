@@ -1,5 +1,7 @@
 package com.azavern.aviplayer.ui.player
 
+import android.content.res.Configuration
+import androidx.lifecycle.Lifecycle
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -40,6 +42,9 @@ class PlayerActivity : ComponentActivity() {
 
     private val viewModel: PlayerViewModel by viewModels()
 
+    private var dismissPlayerPopups: (() -> Unit)? = null
+    private lateinit var pip: PlayerPipController
+
     private val subtitlePicker = registerForActivityResult(object : ActivityResultContracts.OpenDocument() {
         override fun createIntent(context: Context, input: Array<String>): Intent =
             super.createIntent(context, input).putExtra(Intent.EXTRA_LOCAL_ONLY, true)
@@ -61,33 +66,31 @@ class PlayerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        pip = PlayerPipController(this, {
+            dismissPlayerPopups?.invoke()
+            viewModel.onPipModeChanged(true)
+        }, viewModel::togglePipPlayback, { viewModel.onPipModeChanged(false) })
+        pip.register()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         enableEdgeToEdge()
         enterImmersiveMode()
 
-        val videoPath = intent.getStringExtra(Constants.KEY_VIDEO_PATH).orEmpty()
-        val videoId = intent.getStringExtra(Constants.KEY_VIDEO_ID).orEmpty()
-        val videoTitle = intent.getStringExtra(Constants.KEY_VIDEO_TITLE).orEmpty()
-        // Antrean konteks putar (Milestone 10): kelompok video asal buka.
-        val queuePaths = intent.getStringArrayListExtra(Constants.KEY_QUEUE_PATHS)
-            .orEmpty()
-        val queueTitles = intent.getStringArrayListExtra(Constants.KEY_QUEUE_TITLES)
-            .orEmpty()
-        // Durasi antrean (Milestone 10+): syarat saringan titik resume
-        // di PlayerViewModel/PlaybackRepository (spek Veo 2026-11-07).
-        val queueDurations = intent.getLongArrayExtra(Constants.KEY_QUEUE_DURATIONS)
-            ?.toList().orEmpty()
-        viewModel.initPlayer(
-            videoPath, videoId, videoTitle, queuePaths, queueTitles, queueDurations
-        )
+        loadVideoIntent(intent)
         viewModel.setSystemAutoRotate(readSystemAutoRotate())
-        // Level awal gesture (Milestone 5) disinkronkan sebelum konten
-        // digambar, supaya efek penerapan tidak melompat dari nilai bawaan.
         viewModel.syncSystemLevels(readEffectiveBrightness(), readVolumeFraction())
 
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             AppTheme(themeConfig = uiState.themeConfig) {
+                LaunchedEffect(uiState.isPlaying, uiState.playerState, uiState.autoPip, uiState.videoAspectRatio) {
+                    pip.update(ratio = uiState.videoAspectRatio, isPlaying = viewModel.pipPlayWhenReady, autoEnter = uiState.autoPip && uiState.isPlaying)
+                }
+                LaunchedEffect(uiState.pipSettingsFailed) {
+                    if (uiState.pipSettingsFailed) {
+                        Toast.makeText(this@PlayerActivity, com.azavern.aviplayer.R.string.player_pip_settings_failed, Toast.LENGTH_LONG).show()
+                        viewModel.onPipNoticeShown()
+                    }
+                }
                 LaunchedEffect(uiState.subtitleNotice) {
                     val failure = uiState.subtitleNotice ?: return@LaunchedEffect
                     Toast.makeText(this@PlayerActivity, subtitleFailureText(failure), Toast.LENGTH_LONG).show()
@@ -98,8 +101,8 @@ class PlayerActivity : ComponentActivity() {
                 // gerak perangkat terlepas dari kunci rotasi HP: mode
                 // LANDSCAPE membalik antara landscape normal dan reverse
                 // landscape mengikuti pegangan (kepala HP di kiri/kanan).
-                LaunchedEffect(uiState.orientationMode) {
-                    requestedOrientation = when (uiState.orientationMode) {
+                LaunchedEffect(uiState.orientationMode, uiState.isInPip) {
+                    requestedOrientation = if (uiState.isInPip) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED else when (uiState.orientationMode) {
                         OrientationMode.AUTO -> ActivityInfo.SCREEN_ORIENTATION_SENSOR
                         OrientationMode.LANDSCAPE ->
                             ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -174,14 +177,72 @@ class PlayerActivity : ComponentActivity() {
                     onSetAbStart = viewModel::setAbStart,
                     onSetAbEnd = viewModel::setAbEnd,
                     onToggleAb = viewModel::toggleAb,
-                    onClearAb = viewModel::clearAb
+                    onClearAb = viewModel::clearAb,
+                    pipSupported = pip.supported,
+                    onEnterPip = pip::enter,
+                    onAutoPipChanged = viewModel::setAutoPip,
+                    onVideoBounds = { pip.update(bounds = it) },
+                    onPopupHostReady = { dismissPlayerPopups = it }
                 )
             }
         }
     }
 
+    private fun loadVideoIntent(source: Intent) {
+        viewModel.initPlayer(
+            source.getStringExtra(Constants.KEY_VIDEO_PATH).orEmpty(),
+            source.getStringExtra(Constants.KEY_VIDEO_ID).orEmpty(),
+            source.getStringExtra(Constants.KEY_VIDEO_TITLE).orEmpty(),
+            source.getStringArrayListExtra(Constants.KEY_QUEUE_PATHS).orEmpty(),
+            source.getStringArrayListExtra(Constants.KEY_QUEUE_TITLES).orEmpty(),
+            source.getLongArrayExtra(Constants.KEY_QUEUE_DURATIONS)?.toList().orEmpty()
+        )
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        dismissPlayerPopups?.invoke()
+        viewModel.onStop()
+        setIntent(intent)
+        loadVideoIntent(intent)
+        viewModel.onPipModeChanged(isInPictureInPictureMode)
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        pip.onUserLeave()
+    }
+
+    override fun onPictureInPictureModeChanged(inPip: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(inPip, newConfig)
+        dismissPlayerPopups?.invoke()
+        viewModel.onPipModeChanged(inPip)
+        if (!inPip && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) finish()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.onPipModeChanged(isInPictureInPictureMode)
+        if (::pip.isInitialized) {
+            val state = viewModel.uiState.value
+            pip.update(isPlaying = viewModel.pipPlayWhenReady, autoEnter = state.autoPip && state.isPlaying)
+        }
+    }
+
+    override fun onPause() {
+        dismissPlayerPopups?.invoke()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        dismissPlayerPopups = null
+        if (::pip.isInitialized) pip.release()
+        super.onDestroy()
+    }
+
     private fun openSubtitlePicker() {
         if (!viewModel.beginSubtitlePicker()) return
+        pip.update(autoEnter = false)
         try {
             // Providers advertise SRT/VTT with different MIME types. Validate the file after selection.
             subtitlePicker.launch(arrayOf("*/*"))
@@ -194,6 +255,7 @@ class PlayerActivity : ComponentActivity() {
 
     private fun openSubtitleFolderPicker() {
         if (!viewModel.beginSubtitlePicker()) return
+        pip.update(autoEnter = false)
         try {
             subtitleFolderPicker.launch(null)
         } catch (_: ActivityNotFoundException) {

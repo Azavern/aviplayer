@@ -43,6 +43,10 @@ class SettingsRepository @Inject constructor(
     suspend fun setAudioPercent(channel: AudioChannel, percent: Int) =
         preferenceDataSource.setAudioPercent(channel, percent)
 
+    fun getAutoPip(): Flow<Boolean> = preferenceDataSource.getAutoPip()
+
+    suspend fun setAutoPip(enabled: Boolean) = preferenceDataSource.setAutoPip(enabled)
+
     fun getSubtitleOutline(): Flow<SubtitleOutline> = preferenceDataSource.getSubtitleOutline()
 
     suspend fun setSubtitleOutline(outline: SubtitleOutline) = preferenceDataSource.setSubtitleOutline(outline)

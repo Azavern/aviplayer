@@ -37,6 +37,9 @@ data class PlayerSubtitleState(
 
 /** State layar Player selama satu sesi. */
 data class PlayerUiState(
+    val isInPip: Boolean = false,
+    val autoPip: Boolean = false,
+    val pipSettingsFailed: Boolean = false,
     val abRange: AbRepeatRange = AbRepeatRange(),
     val abInvalidEnd: Boolean = false,
     val playerState: PlayerState = PlayerState.Idle,

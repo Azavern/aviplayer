@@ -47,6 +47,10 @@ import javax.inject.Inject
  * ViewModel Player (Blueprint Milestone 1 & Bagian 10A/10F).
  * Satu-satunya penghubung UI dengan [VideoPlayerManager].
  *
+ * Pemilik sesi retained untuk layar penuh dan PiP. PiP tetap STARTED dan memakai
+ * antrean, subtitle, A–B, trek, dan manager yang sama. onStop berarti jendela
+ * sudah tersembunyi dan mengakhiri pemutaran.
+ *
  * Siklus hidup: [initPlayer] menyiapkan video dari posisi terakhir
  * yang tersimpan di database (Milestone 2, lewat [PlaybackRepository]);
  * [onStop] (dari PlayerActivity.onStop) menyimpan posisi ke database
@@ -70,6 +74,9 @@ class PlayerViewModel @Inject constructor(
     private var uiConfigJob: Job? = null
 
     init {
+        viewModelScope.launch {
+            settingsRepository.getAutoPip().collect { enabled -> _uiState.update { it.copy(autoPip = enabled) } }
+        }
         viewModelScope.launch {
             settingsRepository.getSubtitleOutline().collect { outline ->
                 _uiState.update { it.copy(subtitleOutline = outline) }
@@ -161,6 +168,7 @@ class PlayerViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 videoPath = path,
+                closePlayerRequested = false,
                 videoId = effectiveId,
                 audioItemId = itemId,
                 audioTracks = null,
@@ -435,6 +443,26 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
+    fun setAutoPip(enabled: Boolean) {
+        if (_uiState.value.isLocked) return
+        viewModelScope.launch {
+            try { settingsRepository.setAutoPip(enabled) }
+            catch (_: IOException) { _uiState.update { it.copy(pipSettingsFailed = true) } }
+        }
+    }
+
+    fun onPipNoticeShown() { _uiState.update { it.copy(pipSettingsFailed = false) } }
+
+    fun onPipModeChanged(inPip: Boolean) {
+        _uiState.update { it.copy(isInPip = inPip, seekPreviewMs = null) }
+    }
+
+    fun togglePipPlayback() {
+        if (playerManager.intendsToPlay()) pause() else play()
+    }
+
+    val pipPlayWhenReady: Boolean get() = playerManager.intendsToPlay()
+
     fun setAbStart() {
         if (_uiState.value.isLocked) return
         _uiState.update { it.copy(abInvalidEnd = false) }
@@ -478,6 +506,7 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun seekTo(positionMs: Long) {
+        if (_uiState.value.isLocked || _uiState.value.isInPip) return
         playerManager.seekTo(positionMs)
         _uiState.update { it.copy(currentPositionMs = positionMs.coerceAtLeast(0L)) }
     }
@@ -488,6 +517,7 @@ class PlayerViewModel @Inject constructor(
      * awal (perilaku lamanya sejak Milestone 1).
      */
     fun onPrevious() {
+        if (_uiState.value.isLocked || _uiState.value.isInPip) return
         if (queueIndex > 0) {
             playQueueItem(queueIndex - 1)
         } else {
@@ -502,6 +532,7 @@ class PlayerViewModel @Inject constructor(
      * ke awal, SHUFFLE melompat acak; mode lain berhenti di ujung.
      */
     fun onNext() {
+        if (_uiState.value.isLocked || _uiState.value.isInPip) return
         when (_uiState.value.playbackMode) {
             PlaybackMode.LOOP_ALL -> advanceWrapped()
             PlaybackMode.SHUFFLE -> advanceShuffle()
@@ -579,6 +610,7 @@ class PlayerViewModel @Inject constructor(
      * diatur terpisah.
      */
     fun seekForward() {
+        if (_uiState.value.isLocked || _uiState.value.isInPip) return
         val state = _uiState.value
         val target = state.currentPositionMs + state.playerUiConfig.seekConfig.forwardMs
         seekTo(if (state.durationMs > 0) target.coerceAtMost(state.durationMs) else target)
@@ -586,6 +618,7 @@ class PlayerViewModel @Inject constructor(
 
     /** Mundur satu langkah seek (durasi SeekConfig, terpisah dari maju). */
     fun seekBackward() {
+        if (_uiState.value.isLocked || _uiState.value.isInPip) return
         val state = _uiState.value
         seekTo(state.currentPositionMs - state.playerUiConfig.seekConfig.backwardMs)
     }
@@ -695,6 +728,7 @@ class PlayerViewModel @Inject constructor(
      * uiState.captureResult untuk ditampilkan sebagai lencana ikon.
      */
     fun captureFrame() {
+        if (_uiState.value.isInPip || _uiState.value.isLocked) return
         val state = _uiState.value
         if (state.videoPath.isBlank()) return
         val positionMs = playerManager.getCurrentPosition()
@@ -825,6 +859,7 @@ class PlayerViewModel @Inject constructor(
      */
     fun onStop() {
         val state = _uiState.value
+        val savedDuration = normalizedDuration()
         val preparing = prepareJob?.isActive == true
         val pickerPosition = if (subtitlePickerItem == state.audioItemId) {
             playerManager.getSubtitlePosition(state.audioItemId)
@@ -840,7 +875,7 @@ class PlayerViewModel @Inject constructor(
         if (!preparing && state.videoId.isNotBlank() && state.videoPath.isNotBlank()) {
             viewModelScope.launch(NonCancellable) {
                 playbackRepository.savePosition(
-                    state.videoId, state.videoPath, position, normalizedDuration()
+                    state.videoId, state.videoPath, position, savedDuration
                 )
             }
         }
@@ -928,12 +963,26 @@ class PlayerViewModel @Inject constructor(
     private fun startPositionTicker() {
         positionTicker?.cancel()
         positionTicker = viewModelScope.launch {
+            var lastPipSave = android.os.SystemClock.elapsedRealtime()
             while (isActive) {
                 _uiState.update {
                     it.copy(
                         currentPositionMs = playerManager.getCurrentPosition(),
                         durationMs = normalizedDuration()
                     )
+                }
+                val now = android.os.SystemClock.elapsedRealtime()
+                val state = _uiState.value
+                if (state.isInPip && !needsResumeLookup && now - lastPipSave >= 10_000) {
+                    lastPipSave = now
+                    try {
+                        playbackRepository.savePosition(state.videoId, state.videoPath,
+                            state.currentPositionMs, state.durationMs)
+                    } catch (_: IOException) {
+                        android.util.Log.w("PlayerSession", "Periodic resume write failed")
+                    } catch (_: SQLException) {
+                        android.util.Log.w("PlayerSession", "Periodic resume write failed")
+                    }
                 }
                 delay(500)
             }

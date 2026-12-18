@@ -22,7 +22,8 @@ fun VideoSurface(
     player: ExoPlayer,
     screenRatioMode: ScreenRatioMode,
     modifier: Modifier = Modifier,
-    hideEmbeddedSubtitles: Boolean = false
+    hideEmbeddedSubtitles: Boolean = false,
+    onVideoBounds: (android.graphics.Rect) -> Unit = {}
 ) {
     val resizeMode = when (screenRatioMode) {
         ScreenRatioMode.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
@@ -39,6 +40,11 @@ fun VideoSurface(
             view.resizeMode = resizeMode
             view.subtitleView?.visibility = if (hideEmbeddedSubtitles) View.GONE else View.VISIBLE
             view.player = player
+            view.post {
+                val bounds = android.graphics.Rect()
+                val surface = view.videoSurfaceView ?: view
+                if (surface.getGlobalVisibleRect(bounds)) onVideoBounds(bounds)
+            }
         },
         modifier = modifier
     )

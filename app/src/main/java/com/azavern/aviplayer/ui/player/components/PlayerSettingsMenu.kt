@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,6 +31,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.azavern.aviplayer.R
 import com.azavern.aviplayer.data.model.PlaybackMode
@@ -55,11 +58,14 @@ internal fun PlayerSettingsMenu(
     onOpenAudioTracks: () -> Unit,
     onOpenSubtitle: () -> Unit,
     onOpenAbRepeat: () -> Unit,
+    autoPip: Boolean, pipSupported: Boolean,
+    onEnterPip: () -> Unit, onAutoPipChanged: (Boolean) -> Unit,
     audioButtonModifier: Modifier = Modifier,
     subtitleButtonModifier: Modifier = Modifier,
     abButtonModifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
+    val autoPipLabel = stringResource(R.string.player_pip_auto)
     Column(Modifier.padding(vertical = 8.dp)) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
@@ -90,6 +96,12 @@ internal fun PlayerSettingsMenu(
             PlaybackModeChoices(playbackMode, onPlaybackModeSelected)
         }
         HorizontalDivider()
+        DropdownMenuItem(text = { Text(stringResource(R.string.player_pip)) }, onClick = onEnterPip, enabled = pipSupported)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp)) {
+            Text(stringResource(R.string.player_pip_auto), modifier = Modifier.weight(1f))
+            androidx.compose.material3.Switch(checked = autoPip, onCheckedChange = onAutoPipChanged, enabled = pipSupported,
+                modifier = Modifier.semantics { contentDescription = autoPipLabel })
+        }
         DropdownMenuItem(
             text = { Text(stringResource(R.string.player_audio_tracks)) },
             onClick = onOpenAudioTracks,

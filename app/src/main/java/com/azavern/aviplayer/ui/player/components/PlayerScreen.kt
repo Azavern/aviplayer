@@ -134,6 +134,9 @@ fun PlayerScreen(
     onSubtitleOutlineChanged: (SubtitleOutline) -> Unit,
     onResumeAfterPopup: (Long) -> Unit,
     onSetAbStart: () -> Unit, onSetAbEnd: () -> Unit, onToggleAb: () -> Unit, onClearAb: () -> Unit,
+    pipSupported: Boolean, onEnterPip: () -> Unit, onAutoPipChanged: (Boolean) -> Unit,
+    onVideoBounds: (android.graphics.Rect) -> Unit,
+    onPopupHostReady: ((() -> Unit)?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     // Lencana hasil capture tampil ±1,5 detik, lalu state dibersihkan
@@ -168,6 +171,10 @@ fun PlayerScreen(
             lifecycle.removeObserver(observer)
             popup.reset()
         }
+    }
+    DisposableEffect(popup) {
+        onPopupHostReady { popup.reset() }
+        onDispose { onPopupHostReady(null) }
     }
     BackHandler(enabled = popup.handlesBack) { popup.back() }
 
@@ -298,13 +305,14 @@ fun PlayerScreen(
                 player = player,
                 screenRatioMode = uiState.screenRatioMode,
                 modifier = Modifier.fillMaxSize(),
-                hideEmbeddedSubtitles = uiState.subtitle.overridesEmbedded
+                hideEmbeddedSubtitles = uiState.subtitle.overridesEmbedded,
+                onVideoBounds = onVideoBounds
             )
             if (uiState.subtitle.activeDocumentUri != null) {
                 val density = LocalDensity.current
-                val top = if (topVisibility.isFullyHidden) 12.dp
+                val top = if (uiState.isInPip || topVisibility.isFullyHidden) 12.dp
                     else density.run { topControlsHeight.toDp() }.coerceAtLeast(52.dp) + 8.dp
-                val bottom = if (bottomVisibility.isFullyHidden) 12.dp
+                val bottom = if (uiState.isInPip || bottomVisibility.isFullyHidden) 12.dp
                     else density.run { bottomControlsHeight.toDp() }.coerceAtLeast(108.dp) + 8.dp
                 ExternalSubtitleOverlay(
                     cues = uiState.subtitle.cues,
@@ -314,6 +322,7 @@ fun PlayerScreen(
                 )
             }
 
+            if (!uiState.isInPip) {
             // Lapisan gesture Milestone 5: di atas video, di bawah kontrol,
             // sehingga tombol tetap menerima sentuhannya sendiri. Saat
             // TERKUNCI lapisan ini diganti penangkap ketuk polos yang
@@ -481,9 +490,10 @@ fun PlayerScreen(
                     )
                 }
             }
+            }
         }
 
-        PlayerPopupHost(
+        if (!uiState.isInPip) PlayerPopupHost(
             state = popup,
             settingsAnchor = settingsAnchor,
             modifier = Modifier.matchParentSize()
@@ -498,6 +508,10 @@ fun PlayerScreen(
                     onPlaybackModeSelected = { if (popup.acceptsPopupInput) onPlaybackModeSelected(it) },
                     onOpenAudioTracks = { popup.open(PlayerPopup.AUDIO_TRACKS) },
                     onOpenAbRepeat = { popup.open(PlayerPopup.AB_REPEAT) },
+                    pipSupported = pipSupported,
+                    autoPip = uiState.autoPip,
+                    onEnterPip = { popup.reset(); onEnterPip() },
+                    onAutoPipChanged = onAutoPipChanged,
                     abButtonModifier = if (popup.settingsFocusDestination == PlayerPopup.AB_REPEAT) Modifier.focusRequester(focus) else Modifier,
                     onOpenSubtitle = {
                         if (popup.acceptsPopupInput) {

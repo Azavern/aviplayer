@@ -348,6 +348,12 @@ class VideoPlayerManager(private val context: Context) {
 
     private fun buildPlayer(): ExoPlayer =
         ExoPlayer.Builder(context).build().also { created ->
+            created.setAudioAttributes(
+                androidx.media3.common.AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+                true
+            )
+            created.setHandleAudioBecomingNoisy(true)
             exoPlayer = created
             eventListener?.let { created.addListener(it) }
             created.addAnalyticsListener(object : AnalyticsListener {

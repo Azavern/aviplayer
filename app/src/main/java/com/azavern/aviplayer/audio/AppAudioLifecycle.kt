@@ -65,7 +65,8 @@ internal class AppAudioLifecycle(private val audio: AppAudioManager) : Applicati
     }
 
     override fun onActivityPostStopped(activity: Activity) {
-        // PlayerActivity has already synchronously released video in onStop.
+        // Visible PiP remains STARTED. onStop means the player window is no longer visible,
+        // and PlayerActivity has already released the session synchronously.
         visible.remove(activity)
         players.remove(activity)
         publish()

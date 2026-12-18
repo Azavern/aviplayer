@@ -462,6 +462,8 @@ Popup Subtitle juga mengelola beberapa folder terotorisasi lewat pemilih folder 
 
 Subtitle SRT/VTT memakai teks putih dengan latar transparan dalam area aman di antara kontrol atas dan bawah. Ukuran teks mengikuti skala font sistem. Pengaturan **Outline subtitle** berlaku untuk semua video dan disimpan. **Ikuti file** (bawaan) dan **Selalu aktif** menambahkan outline hitam pada SRT/VTT. **Nonaktif** menghilangkan outline aplikasi.
 
+Panel titik tiga menyediakan tombol **Gambar dalam gambar (PiP)** dan toggle **PiP otomatis saat Home** yang mati secara bawaan. Otomatis hanya berlaku saat video sedang bermain; tombol eksplisit juga tersedia saat pause. PiP menampilkan video dan subtitle, dengan play/pause serta kembali penuh dari kontrol sistem. Popup dibuang sebelum masuk dan tidak dipulihkan. LOCK tetap berlaku saat kembali ke layar penuh. Penutupan PiP menyimpan resume dan melepas sesi; layar mati juga menghentikan pemutaran. PiP memakai sesi player retained yang sama, tanpa membuat pemutar kedua.
+
 Panel **Ulangi A–B** mengatur A dan B dari posisi video, mengaktifkan atau mematikan loop, dan menghapus rentang sesi. B harus sesudah A. A saja belum mengulang. Seekbar memberi penanda pada kedua titik. Seek manual keluar rentang mematikan loop, sementara Next/Prev membuang rentang item lama. Loop A–B mendahului mode putar antrean.
 
 ### 7.5 Seek bar kustom

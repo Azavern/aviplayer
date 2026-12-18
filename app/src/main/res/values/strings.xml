@@ -152,6 +152,12 @@
     <string name="player_action_playback_mode">Pengaturan pemutaran</string>
     <string name="player_menu_volume">Volume</string>
     <string name="player_audio_tracks">Trek Audio</string>
+    <string name="player_pip">Gambar dalam gambar (PiP)</string>
+    <string name="player_pip_auto">PiP otomatis saat Home</string>
+    <string name="player_pip_unavailable">PiP tidak tersedia atau izinnya belum diaktifkan di pengaturan aplikasi.</string>
+    <string name="player_pip_settings_failed">Pengaturan PiP gagal disimpan. Coba lagi.</string>
+    <string name="player_pip_play">Putar</string>
+    <string name="player_pip_pause">Jeda</string>
     <string name="player_ab_repeat">Ulangi A–B</string>
     <string name="player_ab_points">A %1$s · B %2$s</string>
     <string name="player_ab_active">A–B aktif</string>
