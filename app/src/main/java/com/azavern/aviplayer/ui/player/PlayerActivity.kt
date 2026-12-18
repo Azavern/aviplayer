@@ -45,6 +45,15 @@ class PlayerActivity : ComponentActivity() {
             super.createIntent(context, input).putExtra(Intent.EXTRA_LOCAL_ONLY, true)
     }, { uri -> viewModel.onSubtitlePicked(uri) })
 
+    private val subtitleFolderPicker = registerForActivityResult(object : ActivityResultContracts.OpenDocumentTree() {
+        override fun createIntent(context: Context, input: android.net.Uri?): Intent =
+            super.createIntent(context, input).apply {
+                flags = (flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION.inv()) or
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+            }
+    }, { uri -> viewModel.onSubtitleFolderPicked(uri) })
+
     private val audioManager: AudioManager by lazy {
         getSystemService(Context.AUDIO_SERVICE) as AudioManager
     }
@@ -156,6 +165,8 @@ class PlayerActivity : ComponentActivity() {
                     onAudioTrackSelected = viewModel::selectAudioTrack,
                     onChooseSubtitle = ::openSubtitlePicker,
                     onDisableSubtitle = viewModel::disableSubtitle,
+                    onAddSubtitleFolder = ::openSubtitleFolderPicker,
+                    onRemoveSubtitleFolder = viewModel::removeSubtitleFolder,
                     onSubtitleMenuOpened = viewModel::onSubtitleMenuOpened,
                     onSavedSubtitleSelected = viewModel::selectSavedSubtitle,
                     onSubtitleOutlineChanged = viewModel::setSubtitleOutline,
@@ -170,6 +181,17 @@ class PlayerActivity : ComponentActivity() {
         try {
             // Providers advertise SRT/VTT with different MIME types. Validate the file after selection.
             subtitlePicker.launch(arrayOf("*/*"))
+        } catch (_: ActivityNotFoundException) {
+            viewModel.onSubtitlePickerUnavailable()
+        } catch (_: SecurityException) {
+            viewModel.onSubtitlePickerUnavailable()
+        }
+    }
+
+    private fun openSubtitleFolderPicker() {
+        if (!viewModel.beginSubtitlePicker()) return
+        try {
+            subtitleFolderPicker.launch(null)
         } catch (_: ActivityNotFoundException) {
             viewModel.onSubtitlePickerUnavailable()
         } catch (_: SecurityException) {

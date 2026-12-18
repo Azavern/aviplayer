@@ -127,6 +127,8 @@ fun PlayerScreen(
     onAudioTrackSelected: (AudioTrackScope, String?) -> Unit,
     onChooseSubtitle: () -> Unit,
     onDisableSubtitle: () -> Unit,
+    onAddSubtitleFolder: () -> Unit,
+    onRemoveSubtitleFolder: (String) -> Unit,
     onSubtitleMenuOpened: () -> Unit,
     onSavedSubtitleSelected: (String) -> Unit,
     onSubtitleOutlineChanged: (SubtitleOutline) -> Unit,
@@ -519,6 +521,9 @@ fun PlayerScreen(
                 )
                 PlayerPopup.SUBTITLE -> SubtitlePicker(
                     state = uiState.subtitle,
+                    folders = uiState.subtitleFolders,
+                    onAddFolder = { if (popup.acceptsPopupInput) onAddSubtitleFolder() },
+                    onRemoveFolder = { if (popup.acceptsPopupInput) onRemoveSubtitleFolder(it) },
                     outline = uiState.subtitleOutline,
                     focus = focus,
                     onChoose = { if (popup.acceptsPopupInput) onChooseSubtitle() },

@@ -5,9 +5,15 @@ import com.azavern.aviplayer.player.core.SubtitleTimeline
 
 enum class SubtitleOutline { FOLLOW_FILE, ALWAYS, OFF }
 
-data class SavedSubtitle(val documentUri: String, val name: String?, val available: Boolean)
+data class SavedSubtitle(
+    val documentUri: String, val name: String?, val available: Boolean,
+    val folderUri: String? = null, val exactMatch: Boolean = false
+)
 
-internal data class SubtitleUpdate(val selection: SubtitleResult, val documents: List<SavedSubtitle>? = null)
+data class SubtitleFolder(val uri: String, val name: String, val available: Boolean)
+
+internal data class SubtitleUpdate(val selection: SubtitleResult, val documents: List<SavedSubtitle>? = null,
+    val folders: List<SubtitleFolder>? = null)
 
 enum class SubtitleFailure { FORMAT, INVALID, SIZE, PERMISSION, UNAVAILABLE, STORAGE, PICKER }
 

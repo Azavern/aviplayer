@@ -458,6 +458,8 @@ Panel titik tiga, Trek Audio, dan Subtitle berbagi satu lapisan modal. Saat Trek
 
 Baris **Subtitle** membuka popup daftar file SRT/VTT UTF-8 per video. Pilih file dari daftar, pilih Nonaktif, atau tambahkan dokumen lewat pemilih Android. File valid tetap tersimpan saat beralih ke file lain atau memilih Nonaktif. File yang sudah hilang tetap ada dengan keterangan Tidak tersedia. File baru yang gagal dibuka tidak ditambahkan dan tidak mengganti pilihan aktif. Tanpa pilihan tersimpan, pemutar mengikuti subtitle bawaan video.
 
+Popup Subtitle juga mengelola beberapa folder terotorisasi lewat pemilih folder Android dengan akses baca persisten. Pemindaian hanya membaca isi langsung saat video berganti atau popup dibuka. Nama dasar persis diprioritaskan, diikuti suffix setelah titik, garis bawah, atau tanda hubung. Satu-satunya kandidat yang bernama persis diaktifkan otomatis jika video belum punya pilihan. Kandidat lain tersedia di daftar tanpa membuka popup otomatis. Pilihan per video termasuk Nonaktif tetap menang. Menghapus izin folder membuang kandidat deteksi dari folder tersebut, sementara riwayat tersimpan tetap tampil sebagai Tidak tersedia. File yang sama lewat jalur manual dan folder tampil sekali.
+
 Subtitle SRT/VTT memakai teks putih dengan latar transparan dalam area aman di antara kontrol atas dan bawah. Ukuran teks mengikuti skala font sistem. Pengaturan **Outline subtitle** berlaku untuk semua video dan disimpan. **Ikuti file** (bawaan) dan **Selalu aktif** menambahkan outline hitam pada SRT/VTT. **Nonaktif** menghilangkan outline aplikasi.
 
 ### 7.5 Seek bar kustom

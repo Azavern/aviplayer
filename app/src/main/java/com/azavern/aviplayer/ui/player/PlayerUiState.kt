@@ -2,6 +2,7 @@ package com.azavern.aviplayer.ui.player
 
 import android.net.Uri
 import androidx.media3.common.text.Cue
+import com.azavern.aviplayer.data.model.SubtitleFolder
 import com.azavern.aviplayer.data.model.SavedSubtitle
 import com.azavern.aviplayer.data.model.SubtitleFailure
 import com.azavern.aviplayer.data.model.SubtitleOutline
@@ -49,6 +50,7 @@ data class PlayerUiState(
     val audioTrackFolderAvailable: Boolean = true,
     val audioPreferencesFailed: Boolean = false,
     val subtitle: PlayerSubtitleState = PlayerSubtitleState(),
+    val subtitleFolders: List<SubtitleFolder> = emptyList(),
     val subtitleOutline: SubtitleOutline = SubtitleOutline.FOLLOW_FILE,
     val subtitleNotice: SubtitleFailure? = null,
     /** Rasio aspek video (lebar/tinggi); null sampai ukuran video diketahui. */

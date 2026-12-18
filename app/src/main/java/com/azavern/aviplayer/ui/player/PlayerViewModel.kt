@@ -292,7 +292,7 @@ class PlayerViewModel @Inject constructor(
         subtitleNeedsRecheck = false
         subtitleRestoreJob?.cancel()
         subtitleRestoreJob = runSubtitleRequest(state.audioItemId, keepOldOnFailure = false, notifyFailure = notifyFailure) {
-            subtitleRepository.restore(state.videoId)
+            subtitleRepository.restore(state.videoId, state.videoPath.substringAfterLast('/'))
         }
     }
 
@@ -330,6 +330,30 @@ class PlayerViewModel @Inject constructor(
         chooseSubtitle(uri, fromPicker = true)
     }
 
+    fun onSubtitleFolderPicked(uri: Uri?) {
+        val item = subtitlePickerItem
+        subtitlePickerItem = null
+        val state = _uiState.value
+        if (item != state.audioItemId || state.isLocked) return
+        if (uri == null) { restoreSubtitle(notifyFailure = false); return }
+        changeSubtitleFolder { subtitleRepository.addFolder(uri) }
+    }
+
+    fun removeSubtitleFolder(uri: String) {
+        if (_uiState.value.subtitleFolders.none { it.uri == uri }) return
+        changeSubtitleFolder { subtitleRepository.removeFolder(uri) }
+    }
+
+    private fun changeSubtitleFolder(change: suspend () -> SubtitleUpdate) {
+        val state = _uiState.value
+        if (state.isLocked || state.subtitle.loading) return
+        runSubtitleRequest(state.audioItemId, keepOldOnFailure = true) {
+            val changed = change()
+            if (changed.selection is SubtitleResult.Failed) changed
+            else subtitleRepository.restore(state.videoId, state.videoPath.substringAfterLast('/'))
+        }
+    }
+
     fun onSubtitlePickerUnavailable() {
         subtitlePickerItem = null
         _uiState.update { it.copy(subtitleNotice = SubtitleFailure.PICKER) }
@@ -347,7 +371,7 @@ class PlayerViewModel @Inject constructor(
         val state = _uiState.value
         if (state.isLocked || state.videoId.isBlank() || state.subtitle.loading) return
         runSubtitleRequest(state.audioItemId, keepOldOnFailure = true) {
-            subtitleRepository.choose(state.videoId, uri, fromPicker)
+            subtitleRepository.choose(state.videoId, state.videoPath.substringAfterLast('/'), uri, fromPicker)
         }
     }
 
@@ -365,7 +389,8 @@ class PlayerViewModel @Inject constructor(
             val state = _uiState.value
             if (request != subtitleRequest || state.audioItemId != itemId) return@launch
             val preserveSelection = result is SubtitleResult.Failed &&
-                (keepOldOnFailure || result.reason == SubtitleFailure.STORAGE)
+                (keepOldOnFailure || result.reason == SubtitleFailure.STORAGE) &&
+                update.documents?.firstOrNull { it.documentUri == state.subtitle.activeDocumentUri }?.available != false
             val nextSubtitle = when (result) {
                 SubtitleResult.Default -> PlayerSubtitleState()
                 SubtitleResult.Off -> PlayerSubtitleState(isOff = true)
@@ -382,6 +407,7 @@ class PlayerViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     subtitle = nextSubtitle.copy(documents = update.documents ?: state.subtitle.documents),
+                    subtitleFolders = update.folders ?: it.subtitleFolders,
                     subtitleNotice = nextSubtitle.failure.takeIf { notifyFailure }
                 )
             }

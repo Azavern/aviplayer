@@ -153,6 +153,9 @@
     <string name="player_menu_volume">Volume</string>
     <string name="player_audio_tracks">Trek Audio</string>
     <string name="player_subtitle">Subtitle</string>
+    <string name="player_subtitle_folders">Folder subtitle</string>
+    <string name="player_subtitle_add_folder">Tambah folder subtitle</string>
+    <string name="player_subtitle_remove_folder">Hapus izin folder</string>
     <string name="player_subtitle_off">Nonaktif</string>
     <string name="player_subtitle_pick">Pilih file</string>
     <string name="player_subtitle_loading">Memeriksa subtitle…</string>

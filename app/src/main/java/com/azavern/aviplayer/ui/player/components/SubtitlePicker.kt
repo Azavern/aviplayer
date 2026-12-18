@@ -25,11 +25,15 @@ import androidx.compose.ui.unit.dp
 import com.azavern.aviplayer.R
 import com.azavern.aviplayer.data.model.SubtitleFailure
 import com.azavern.aviplayer.data.model.SubtitleOutline
+import com.azavern.aviplayer.data.model.SubtitleFolder
 import com.azavern.aviplayer.ui.player.PlayerSubtitleState
 
 @Composable
 internal fun SubtitlePicker(
     state: PlayerSubtitleState,
+    folders: List<SubtitleFolder>,
+    onAddFolder: () -> Unit,
+    onRemoveFolder: (String) -> Unit,
     outline: SubtitleOutline,
     focus: FocusRequester,
     onChoose: () -> Unit,
@@ -77,6 +81,22 @@ internal fun SubtitlePicker(
             modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp).focusRequester(focus)
         ) {
             Text(stringResource(R.string.player_subtitle_pick))
+        }
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        Text(stringResource(R.string.player_subtitle_folders), style = MaterialTheme.typography.titleSmall)
+        for (folder in folders) {
+            key(folder.uri) {
+                Column(Modifier.fillMaxWidth()) {
+                    Text(folder.name)
+                    if (!folder.available) Text(stringResource(R.string.player_subtitle_missing))
+                    TextButton(onClick = { onRemoveFolder(folder.uri) }, enabled = !state.loading) {
+                        Text(stringResource(R.string.player_subtitle_remove_folder))
+                    }
+                }
+            }
+        }
+        TextButton(onClick = onAddFolder, enabled = !state.loading) {
+            Text(stringResource(R.string.player_subtitle_add_folder))
         }
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         Text(

@@ -11,5 +11,6 @@ import androidx.room3.Index
 data class SubtitleDocumentEntity(
     val videoId: String,
     val documentUri: String,
-    val displayName: String?
+    val displayName: String?,
+    val folderUri: String? = null
 )

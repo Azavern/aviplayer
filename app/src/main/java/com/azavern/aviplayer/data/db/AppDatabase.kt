@@ -15,6 +15,7 @@ import com.azavern.aviplayer.data.db.entity.AudioTrackPreferenceEntity
 import com.azavern.aviplayer.data.db.entity.PlaybackStateEntity
 import com.azavern.aviplayer.data.db.entity.PlaylistEntity
 import com.azavern.aviplayer.data.db.entity.PlaylistEntryEntity
+import com.azavern.aviplayer.data.db.entity.SubtitleFolderEntity
 import com.azavern.aviplayer.data.db.entity.SubtitleDocumentEntity
 import com.azavern.aviplayer.data.db.entity.SubtitlePreferenceEntity
 
@@ -36,15 +37,17 @@ import com.azavern.aviplayer.data.db.entity.SubtitlePreferenceEntity
         PlaylistEntryEntity::class,
         AudioTrackPreferenceEntity::class,
         SubtitlePreferenceEntity::class,
-        SubtitleDocumentEntity::class
+        SubtitleDocumentEntity::class,
+        SubtitleFolderEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
-        AutoMigration(from = 4, to = 5, spec = SeedSubtitleDocuments::class)
+        AutoMigration(from = 4, to = 5, spec = SeedSubtitleDocuments::class),
+        AutoMigration(from = 5, to = 6)
     ]
 )
 abstract class AppDatabase : RoomDatabase() {

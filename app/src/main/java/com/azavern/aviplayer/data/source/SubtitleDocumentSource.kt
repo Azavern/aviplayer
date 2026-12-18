@@ -1,10 +1,14 @@
 package com.azavern.aviplayer.data.source
 
+import android.database.SQLException
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.provider.DocumentsContract
+import com.azavern.aviplayer.data.model.SavedSubtitle
+import com.azavern.aviplayer.player.core.subtitleMatchRank
 import com.azavern.aviplayer.data.model.SubtitleFailure
 import com.azavern.aviplayer.data.model.SubtitleResult
 import com.azavern.aviplayer.player.core.ExternalSubtitleParser
@@ -46,6 +50,43 @@ internal class SubtitleDocumentSource @Inject constructor(@ApplicationContext co
     } catch (_: IllegalArgumentException) {
         false
     }
+
+    fun documentKey(value: String): String {
+        val uri = Uri.parse(value)
+        return try {
+            "${uri.authority}/${DocumentsContract.getDocumentId(uri)}"
+        } catch (_: IllegalArgumentException) { value }
+    }
+
+    fun folderName(uri: Uri): String? {
+        val document = DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri))
+        return resolver.query(document, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+    }
+
+    fun scanFolder(uri: Uri, videoName: String): List<SavedSubtitle>? = try {
+        if (!hasReadPermission(uri)) null else {
+            val children = DocumentsContract.buildChildDocumentsUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri))
+            resolver.query(children, arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE
+            ), null, null, null)?.use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) {
+                        if (cursor.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) continue
+                        val name = cursor.getString(1) ?: continue
+                        val rank = subtitleMatchRank(videoName, name) ?: continue
+                        val child = DocumentsContract.buildDocumentUriUsingTree(uri, cursor.getString(0))
+                        add(SavedSubtitle(child.toString(), name, true, uri.toString(), rank == 0))
+                    }
+                }
+            }
+        }
+    } catch (_: SecurityException) { null }
+    catch (_: IOException) { null }
+    catch (_: SQLException) { null }
+    catch (_: IllegalArgumentException) { null }
 
     fun read(uri: Uri): SubtitleResult {
         if (uri.scheme != ContentResolver.SCHEME_CONTENT) return SubtitleResult.Failed(SubtitleFailure.FORMAT)
