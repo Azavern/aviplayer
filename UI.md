@@ -468,6 +468,10 @@ Panel titik tiga menyediakan tombol **Gambar dalam gambar (PiP)** dan toggle **P
 
 Panel **Ulangi A–B** mengatur A dan B dari posisi video, mengaktifkan atau mematikan loop, dan menghapus rentang sesi. B harus sesudah A. A saja belum mengulang. Seekbar memberi penanda pada kedua titik. Seek manual keluar rentang mematikan loop, sementara Next/Prev membuang rentang item lama. Loop A–B mendahului mode putar antrean.
 
+Panel titik tiga menyediakan **Lanjutkan sebagai audio** serta toggle **Audio latar otomatis**, bawaan mati. Otomatis hanya menahan sesi yang berniat bermain; tombol eksplisit juga bisa dipakai saat pause. Layar mati mengikuti toggle audio otomatis. Membuka pemilih subtitle tidak memulai sesi latar otomatis. Audio latar memakai sesi yang sama, dengan permukaan dan renderer video dilepas. Notifikasi menyediakan kembali ke player, play/pause, Stop, serta prev/next bila tidak terkunci. Saat LOCK aktif, seek dan prev/next juga diblokir pada pengendali sesi. Membuka mini-player atau notifikasi menyambung ke antrean dan posisi sesi aktif. Stop atau membuang aplikasi dari recent mengakhiri sesi.
+
+Bila PiP otomatis dan audio latar otomatis aktif, Home memprioritaskan PiP. Layanan audio disiapkan saat meninggalkan player untuk memungkinkan audio mengambil alih bila PiP tidak dipakai atau ditutup saat video masih bermain. Perilaku handoff MIUI perlu dibuktikan di Redmi.
+
 ### 7.5 Seek bar kustom
 - **Bukan** slider M3 bawaan; dibuat kustom agar warna dapat diatur penuh. Datar (tanpa bayangan) karena berada di atas video.
 - *Track* latar: warna sekunder redup. *Track* progres: **warna aksen** tema. *Thumb* dapat diseret.

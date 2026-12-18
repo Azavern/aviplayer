@@ -128,6 +128,7 @@ sealed class HomeNavigation {
         val title: String,
         val queuePaths: List<String> = emptyList(),
         val queueTitles: List<String> = emptyList(),
-        val queueDurations: List<Long> = emptyList()
+        val queueDurations: List<Long> = emptyList(),
+        val resumeExisting: Boolean = false
     ) : HomeNavigation()
 }

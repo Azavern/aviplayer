@@ -101,7 +101,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 @Composable
 fun PlayerScreen(
     uiState: PlayerUiState,
-    player: ExoPlayer,
+    player: ExoPlayer?,
     onPreviousClick: () -> Unit,
     onNextClick: () -> Unit,
     onPlayPauseClick: () -> Unit,
@@ -135,6 +135,7 @@ fun PlayerScreen(
     onResumeAfterPopup: (Long) -> Unit,
     onSetAbStart: () -> Unit, onSetAbEnd: () -> Unit, onToggleAb: () -> Unit, onClearAb: () -> Unit,
     pipSupported: Boolean, onEnterPip: () -> Unit, onAutoPipChanged: (Boolean) -> Unit,
+    onEnterBackgroundAudio: () -> Unit, onAutoBackgroundChanged: (Boolean) -> Unit,
     onVideoBounds: (android.graphics.Rect) -> Unit,
     onPopupHostReady: ((() -> Unit)?) -> Unit,
     modifier: Modifier = Modifier
@@ -306,6 +307,7 @@ fun PlayerScreen(
                 screenRatioMode = uiState.screenRatioMode,
                 modifier = Modifier.fillMaxSize(),
                 hideEmbeddedSubtitles = uiState.subtitle.overridesEmbedded,
+                audioOnly = uiState.backgroundAudio,
                 onVideoBounds = onVideoBounds
             )
             if (uiState.subtitle.activeDocumentUri != null) {
@@ -512,6 +514,9 @@ fun PlayerScreen(
                     autoPip = uiState.autoPip,
                     onEnterPip = { popup.reset(); onEnterPip() },
                     onAutoPipChanged = onAutoPipChanged,
+                    autoBackgroundAudio = uiState.autoBackgroundAudio,
+                    onEnterBackgroundAudio = { popup.reset(); onEnterBackgroundAudio() },
+                    onAutoBackgroundChanged = onAutoBackgroundChanged,
                     abButtonModifier = if (popup.settingsFocusDestination == PlayerPopup.AB_REPEAT) Modifier.focusRequester(focus) else Modifier,
                     onOpenSubtitle = {
                         if (popup.acceptsPopupInput) {

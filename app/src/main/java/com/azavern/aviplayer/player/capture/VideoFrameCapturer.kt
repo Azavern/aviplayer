@@ -33,7 +33,7 @@ import javax.inject.Inject
  * tombol ditekan, jadi akurasi tidak berubah.
  *
  * Sinkronisasi memakai `synchronized`, bukan Mutex: [release] harus
- * bisa dipanggil sinkron dari ViewModel.onCleared (tanpa coroutine),
+ * bisa dipanggil sinkron saat sesi ditutup (tanpa coroutine),
  * dan getFrameAtTime memang sudah berjalan di Dispatchers.IO
  * sehingga menahan satu thread pool sebentar bukan masalah.
  * MediaMetadataRetriever tidak aman dipakai dari dua thread

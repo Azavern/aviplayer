@@ -27,6 +27,8 @@ object Constants {
     const val PREF_TITLE_COLOR = "pref_title_color"
     const val PREF_SUBTITLE_OUTLINE = "pref_subtitle_outline"
     const val PREF_AUTO_PIP = "pref_auto_pip"
+    const val PREF_AUTO_BACKGROUND_AUDIO = "pref_auto_background_audio"
+    const val KEY_RESUME_SESSION = "resume_session"
     const val PREF_TITLE_BOLD = "pref_title_bold"
     const val PREF_TITLE_MARQUEE = "pref_title_marquee"
     const val PREF_CONTROL_LAYOUT_JSON = "pref_control_layout_json"

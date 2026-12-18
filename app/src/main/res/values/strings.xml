@@ -152,6 +152,14 @@
     <string name="player_action_playback_mode">Pengaturan pemutaran</string>
     <string name="player_menu_volume">Volume</string>
     <string name="player_audio_tracks">Trek Audio</string>
+    <string name="player_background">Lanjutkan sebagai audio</string>
+    <string name="player_background_auto">Audio latar otomatis</string>
+    <string name="player_background_failed">Audio latar tidak dapat dimulai. Buka player dan coba lagi.</string>
+    <string name="background_channel">Pemutaran video</string>
+    <string name="background_notification">Sesi pemutaran AviPlayer</string>
+    <string name="player_background_previous">Sebelumnya</string>
+    <string name="player_background_next">Berikutnya</string>
+    <string name="player_background_stop">Stop</string>
     <string name="player_pip">Gambar dalam gambar (PiP)</string>
     <string name="player_pip_auto">PiP otomatis saat Home</string>
     <string name="player_pip_unavailable">PiP tidak tersedia atau izinnya belum diaktifkan di pengaturan aplikasi.</string>

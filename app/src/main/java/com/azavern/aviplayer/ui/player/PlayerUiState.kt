@@ -38,6 +38,11 @@ data class PlayerSubtitleState(
 /** State layar Player selama satu sesi. */
 data class PlayerUiState(
     val isInPip: Boolean = false,
+    val sessionActive: Boolean = false,
+    val autoBackgroundAudio: Boolean = false,
+    val backgroundAudio: Boolean = false,
+    val backgroundServiceHeld: Boolean = false,
+    val backgroundError: Boolean = false,
     val autoPip: Boolean = false,
     val pipSettingsFailed: Boolean = false,
     val abRange: AbRepeatRange = AbRepeatRange(),

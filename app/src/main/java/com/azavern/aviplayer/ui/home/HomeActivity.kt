@@ -88,6 +88,7 @@ class HomeActivity : ComponentActivity() {
     private fun openPlayer(navigation: HomeNavigation.ToPlayer) {
         startActivity(
             Intent(this, PlayerActivity::class.java)
+                .putExtra(Constants.KEY_RESUME_SESSION, navigation.resumeExisting)
                 .putExtra(Constants.KEY_VIDEO_PATH, navigation.path)
                 .putExtra(Constants.KEY_VIDEO_ID, navigation.id)
                 .putExtra(Constants.KEY_VIDEO_TITLE, navigation.title)

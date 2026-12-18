@@ -60,12 +60,15 @@ internal fun PlayerSettingsMenu(
     onOpenAbRepeat: () -> Unit,
     autoPip: Boolean, pipSupported: Boolean,
     onEnterPip: () -> Unit, onAutoPipChanged: (Boolean) -> Unit,
+    autoBackgroundAudio: Boolean,
+    onEnterBackgroundAudio: () -> Unit, onAutoBackgroundChanged: (Boolean) -> Unit,
     audioButtonModifier: Modifier = Modifier,
     subtitleButtonModifier: Modifier = Modifier,
     abButtonModifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
     val autoPipLabel = stringResource(R.string.player_pip_auto)
+    val autoBackgroundLabel = stringResource(R.string.player_background_auto)
     Column(Modifier.padding(vertical = 8.dp)) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
@@ -96,6 +99,12 @@ internal fun PlayerSettingsMenu(
             PlaybackModeChoices(playbackMode, onPlaybackModeSelected)
         }
         HorizontalDivider()
+        DropdownMenuItem(text = { Text(stringResource(R.string.player_background)) }, onClick = onEnterBackgroundAudio)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp)) {
+            Text(autoBackgroundLabel, modifier = Modifier.weight(1f))
+            androidx.compose.material3.Switch(checked = autoBackgroundAudio, onCheckedChange = onAutoBackgroundChanged,
+                modifier = Modifier.semantics { contentDescription = autoBackgroundLabel })
+        }
         DropdownMenuItem(text = { Text(stringResource(R.string.player_pip)) }, onClick = onEnterPip, enabled = pipSupported)
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp)) {
             Text(stringResource(R.string.player_pip_auto), modifier = Modifier.weight(1f))

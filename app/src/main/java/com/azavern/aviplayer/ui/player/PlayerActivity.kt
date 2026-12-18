@@ -34,13 +34,13 @@ import dagger.hilt.android.AndroidEntryPoint
  *
  * Menerima path video dari Intent ([Constants.KEY_VIDEO_PATH]),
  * menerapkan orientasi runtime dari state (BUKAN kunci Manifest),
- * immersive + keep screen on, dan me-release player di [onStop]
- * sesuai lifecycle kritis Bagian 10A.
+ * immersive + keep screen on, dan meneruskan lifecycle ke pemilik sesi.
  */
 @AndroidEntryPoint
 class PlayerActivity : ComponentActivity() {
 
-    private val viewModel: PlayerViewModel by viewModels()
+    private val playerViewModel: PlayerViewModel by viewModels()
+    private val viewModel get() = playerViewModel.session
 
     private var dismissPlayerPopups: (() -> Unit)? = null
     private lateinit var pip: PlayerPipController
@@ -69,21 +69,30 @@ class PlayerActivity : ComponentActivity() {
         pip = PlayerPipController(this, {
             dismissPlayerPopups?.invoke()
             viewModel.onPipModeChanged(true)
-        }, viewModel::togglePipPlayback, { viewModel.onPipModeChanged(false) })
+        }, viewModel::togglePipPlayback, {
+            viewModel.onPipModeChanged(false)
+            viewModel.returnToForeground()
+        })
         pip.register()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         enableEdgeToEdge()
         enterImmersiveMode()
 
-        loadVideoIntent(intent)
+        if (savedInstanceState == null || !viewModel.hasLiveSession) loadVideoIntent(intent)
         viewModel.setSystemAutoRotate(readSystemAutoRotate())
         viewModel.syncSystemLevels(readEffectiveBrightness(), readVolumeFraction())
 
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             AppTheme(themeConfig = uiState.themeConfig) {
-                LaunchedEffect(uiState.isPlaying, uiState.playerState, uiState.autoPip, uiState.videoAspectRatio) {
-                    pip.update(ratio = uiState.videoAspectRatio, isPlaying = viewModel.pipPlayWhenReady, autoEnter = uiState.autoPip && uiState.isPlaying)
+                LaunchedEffect(uiState.isPlaying, uiState.playerState, uiState.autoPip, uiState.videoAspectRatio, uiState.backgroundAudio) {
+                    pip.update(ratio = uiState.videoAspectRatio, isPlaying = viewModel.pipPlayWhenReady, autoEnter = uiState.autoPip && uiState.isPlaying && !uiState.backgroundAudio)
+                }
+                LaunchedEffect(uiState.backgroundError) {
+                    if (uiState.backgroundError) {
+                        Toast.makeText(this@PlayerActivity, com.azavern.aviplayer.R.string.player_background_failed, Toast.LENGTH_LONG).show()
+                        viewModel.onBackgroundNoticeShown()
+                    }
                 }
                 LaunchedEffect(uiState.pipSettingsFailed) {
                     if (uiState.pipSettingsFailed) {
@@ -149,7 +158,7 @@ class PlayerActivity : ComponentActivity() {
                     onSeekTo = viewModel::seekTo,
                     onRotateClick = viewModel::cycleOrientationMode,
                     onScreenRatioClick = viewModel::toggleScreenRatio,
-                    onBackClick = { finish() },
+                    onBackClick = { viewModel.stopSession(); finish() },
                     onSpeedClick = viewModel::cycleSpeed,
                     onSetPlaybackSpeed = viewModel::setPlaybackSpeed,
                     onBrightnessChange = viewModel::adjustBrightness,
@@ -179,8 +188,10 @@ class PlayerActivity : ComponentActivity() {
                     onToggleAb = viewModel::toggleAb,
                     onClearAb = viewModel::clearAb,
                     pipSupported = pip.supported,
-                    onEnterPip = pip::enter,
+                    onEnterPip = ::enterPip,
                     onAutoPipChanged = viewModel::setAutoPip,
+                    onEnterBackgroundAudio = ::enterBackgroundAudio,
+                    onAutoBackgroundChanged = viewModel::setAutoBackgroundAudio,
                     onVideoBounds = { pip.update(bounds = it) },
                     onPopupHostReady = { dismissPlayerPopups = it }
                 )
@@ -189,6 +200,11 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun loadVideoIntent(source: Intent) {
+        if (source.getBooleanExtra(Constants.KEY_RESUME_SESSION, false)) {
+            if (!viewModel.hasLiveSession) { finish(); return }
+            viewModel.returnToForeground()
+            return
+        }
         viewModel.initPlayer(
             source.getStringExtra(Constants.KEY_VIDEO_PATH).orEmpty(),
             source.getStringExtra(Constants.KEY_VIDEO_ID).orEmpty(),
@@ -202,7 +218,7 @@ class PlayerActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         dismissPlayerPopups?.invoke()
-        viewModel.onStop()
+        if (!intent.getBooleanExtra(Constants.KEY_RESUME_SESSION, false)) viewModel.onStop()
         setIntent(intent)
         loadVideoIntent(intent)
         viewModel.onPipModeChanged(isInPictureInPictureMode)
@@ -210,7 +226,21 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
+        val state = viewModel.uiState.value
+        if (state.backgroundAudio || viewModel.subtitlePickerActive) {
+            pip.update(autoEnter = false)
+            return
+        }
+        retainAutomaticAudio()
         pip.onUserLeave()
+    }
+
+    private fun retainAutomaticAudio() {
+        val state = viewModel.uiState.value
+        if (!isFinishing && !state.closePlayerRequested && !viewModel.subtitlePickerActive &&
+            state.autoBackgroundAudio && viewModel.pipPlayWhenReady && !state.backgroundServiceHeld) {
+            viewModel.requestBackground(audioOnly = false)
+        }
     }
 
     override fun onPictureInPictureModeChanged(inPip: Boolean, newConfig: Configuration) {
@@ -223,6 +253,7 @@ class PlayerActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.onPipModeChanged(isInPictureInPictureMode)
+        if (!isInPictureInPictureMode) viewModel.returnToForeground()
         if (::pip.isInitialized) {
             val state = viewModel.uiState.value
             pip.update(isPlaying = viewModel.pipPlayWhenReady, autoEnter = state.autoPip && state.isPlaying)
@@ -230,6 +261,8 @@ class PlayerActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        // Screen-off can skip onUserLeaveHint; reserve the service while still visible.
+        retainAutomaticAudio()
         dismissPlayerPopups?.invoke()
         super.onPause()
     }
@@ -238,6 +271,18 @@ class PlayerActivity : ComponentActivity() {
         dismissPlayerPopups = null
         if (::pip.isInitialized) pip.release()
         super.onDestroy()
+    }
+
+    private fun enterPip() {
+        if (viewModel.uiState.value.autoBackgroundAudio) viewModel.requestBackground(audioOnly = false)
+        pip.enter()
+    }
+
+    private fun enterBackgroundAudio() {
+        if (viewModel.uiState.value.isLocked) return
+        dismissPlayerPopups?.invoke()
+        pip.update(autoEnter = false)
+        if (viewModel.requestBackground(audioOnly = true)) moveTaskToBack(true)
     }
 
     private fun openSubtitlePicker() {
@@ -274,8 +319,8 @@ class PlayerActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        // Blueprint Bagian 10A: posisi dicatat ViewModel, player di-release di sini.
-        viewModel.onStop()
+        // Jendela tersembunyi: hanya sesi latar yang sudah sah boleh tetap hidup.
+        viewModel.onWindowStopped()
         super.onStop()
     }
 

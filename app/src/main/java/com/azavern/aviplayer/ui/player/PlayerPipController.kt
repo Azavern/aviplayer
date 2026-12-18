@@ -19,7 +19,7 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.azavern.aviplayer.R
 
-/** Activity-only PiP integration. Playback remains owned by the retained player ViewModel. */
+/** Activity-only PiP integration. Playback belongs to the application playback session. */
 internal class PlayerPipController(
     private val activity: Activity,
     private val prepareUi: () -> Unit,

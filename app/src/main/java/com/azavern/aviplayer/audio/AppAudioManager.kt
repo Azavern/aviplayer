@@ -67,6 +67,14 @@ class AppAudioManager @Inject constructor(
     val state = _state.asStateFlow()
 
     private var scene = AudioScene.SILENT
+    private var videoSessionActive = false
+
+    fun setVideoSessionActive(active: Boolean) {
+        if (videoSessionActive == active) return
+        videoSessionActive = active
+        if (active) clearCue()
+        reconcile()
+    }
     private var playback: PcmPlayback? = null
     private var outputJob: Job? = null
     private var settingsJob: Job? = null
@@ -189,7 +197,7 @@ class AppAudioManager @Inject constructor(
 
     private fun reconcile() {
         val config = state.value.config
-        val eligible = scene != AudioScene.SILENT && power.isInteractive && !keyguard.isKeyguardLocked &&
+        val eligible = !videoSessionActive && scene != AudioScene.SILENT && power.isInteractive && !keyguard.isKeyguardLocked &&
             !routeInterrupted && !state.value.playbackFailed
         val background = if (eligible && (scene != AudioScene.SPLASH || cue != null)) {
             config?.background?.gain ?: 0f

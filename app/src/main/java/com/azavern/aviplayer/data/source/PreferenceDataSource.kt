@@ -195,6 +195,16 @@ class PreferenceDataSource @Inject constructor(
     private val trackScope = stringPreferencesKey("audio_track_default_scope")
     private val globalLanguage = stringPreferencesKey("audio_track_global_language")
 
+    private val autoBackgroundAudio = booleanPreferencesKey(Constants.PREF_AUTO_BACKGROUND_AUDIO)
+
+    fun getAutoBackgroundAudio(): Flow<Boolean> = dataStore.data.map { it[autoBackgroundAudio] ?: false }.catch { error ->
+        if (error is IOException) emit(false) else throw error
+    }
+
+    suspend fun setAutoBackgroundAudio(enabled: Boolean) {
+        dataStore.edit { it[autoBackgroundAudio] = enabled }
+    }
+
     private val autoPip = booleanPreferencesKey(Constants.PREF_AUTO_PIP)
 
     fun getAutoPip(): Flow<Boolean> = dataStore.data.map { it[autoPip] ?: false }.catch { error ->

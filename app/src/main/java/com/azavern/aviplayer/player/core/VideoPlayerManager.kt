@@ -23,17 +23,25 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
  * interaksi ExoPlayer. Layer lain TIDAK boleh menyentuh ExoPlayer
  * langsung — hanya lewat manager ini (satu pemilik, AGENTS.md §5.3).
  *
- * Instance manager dibuat per sesi PlayerActivity lewat PlayerModule.
- * [release] WAJIB dipanggil dari `PlayerActivity.onStop()`
- * (Blueprint Bagian 10A). ExoPlayer yang sudah di-release tidak bisa
- * dipakai lagi, jadi instance ExoPlayer dibuat ulang secara internal
- * pada [prepare] berikutnya — manager-nya yang berumur se-sesi,
- * bukan ExoPlayer-nya.
+ * Instance manager tunggal milik PlaybackSession lewat PlayerModule.
+ * Sesi melepas decoder saat keluar biasa, Stop, atau recent dibuang;
+ * layanan latar sah dapat mempertahankannya tanpa permukaan video.
+ * [prepare] membuat ExoPlayer baru sesudah [release].
  */
 @OptIn(UnstableApi::class)
 class VideoPlayerManager(private val context: Context) {
 
     private var exoPlayer: ExoPlayer? = null
+    private var audioOnly = false
+
+    fun setAudioOnly(enabled: Boolean) {
+        audioOnly = enabled
+        val active = exoPlayer ?: return
+        if (enabled) active.clearVideoSurface()
+        active.setWakeMode(if (enabled) C.WAKE_MODE_LOCAL else C.WAKE_MODE_NONE)
+        active.trackSelectionParameters = active.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, enabled).build()
+    }
     private var abRange = AbRepeatRange()
     private var abSeeking = false
     private var repeatOne = false
@@ -68,7 +76,10 @@ class VideoPlayerManager(private val context: Context) {
 
     private data class AudioFallback(val targetFormat: Format, val previous: TrackSelectionOverride)
 
-    /** Player aktif untuk VideoSurface; dibuat saat pertama dibutuhkan atau setelah release. */
+    /** Membaca sesi yang ada tidak boleh membuat decoder baru setelah Stop. */
+    val currentPlayer: ExoPlayer? get() = exoPlayer
+
+    /** Player aktif untuk prepare; dibuat saat pertama dibutuhkan atau setelah release. */
     val player: ExoPlayer
         get() = exoPlayer ?: buildPlayer()
 
@@ -103,6 +114,7 @@ class VideoPlayerManager(private val context: Context) {
         val mediaItem = MediaItem.Builder().setUri(videoPath.toUri()).setMediaId(newMediaId).build()
         active.setMediaItem(mediaItem, startPositionMs)
         applyAudioOverride(active, selectedAudioOverride)
+        setAudioOnly(audioOnly)
         active.prepare()
         active.playWhenReady = playWhenReady
         isReleased = false
@@ -332,6 +344,7 @@ class VideoPlayerManager(private val context: Context) {
         abHandler.removeCallbacks(abTick)
         abSeeking = false
         mediaId = null
+        audioOnly = false
         audioOptions = emptyList()
         pendingAudioFallback = null
         restoringAudio = false

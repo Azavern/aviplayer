@@ -47,7 +47,8 @@ class HomeViewModel @Inject constructor(
     private val folderRepository: FolderRepository,
     private val settingsRepository: SettingsRepository,
     private val playbackRepository: PlaybackRepository,
-    private val playlistRepository: PlaylistRepository
+    private val playlistRepository: PlaylistRepository,
+    private val playbackSession: com.azavern.aviplayer.player.session.PlaybackSession
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -64,6 +65,16 @@ class HomeViewModel @Inject constructor(
     private var storedPlaylistEntries = emptyList<PlaylistEntry>()
 
     init {
+        viewModelScope.launch {
+            playbackSession.uiState.collect { active ->
+                if (active.sessionActive) _uiState.update { state ->
+                    state.copy(lastPlayedVideoId = active.videoId, lastPlayedPath = active.videoPath,
+                        lastPlayedTitle = active.videoTitle,
+                        playbackPositions = state.playbackPositions + (active.videoId to active.currentPositionMs),
+                        miniBarDismissed = if (state.lastPlayedVideoId == active.videoId) state.miniBarDismissed else false)
+                }
+            }
+        }
         // Tema mengikuti SettingsRepository (Milestone 4): HomeActivity
         // meneruskan themeConfig dari state ini ke AppTheme.
         viewModelScope.launch {
@@ -116,12 +127,13 @@ class HomeViewModel @Inject constructor(
             val (positions, lastPlayed) = libraryOperationOrNull {
                 playbackRepository.getAllPositions() to playbackRepository.getLastPlayed()
             } ?: return@launch
+            val active = playbackSession.uiState.value.takeIf { it.sessionActive }
             _uiState.update { state ->
                 state.copy(
-                    playbackPositions = positions,
-                    lastPlayedVideoId = lastPlayed?.videoId,
-                    lastPlayedPath = lastPlayed?.videoPath,
-                    lastPlayedTitle = lastPlayed?.videoPath
+                    playbackPositions = if (active == null) positions else positions + (active.videoId to active.currentPositionMs),
+                    lastPlayedVideoId = active?.videoId ?: lastPlayed?.videoId,
+                    lastPlayedPath = active?.videoPath ?: lastPlayed?.videoPath,
+                    lastPlayedTitle = active?.videoTitle ?: lastPlayed?.videoPath
                         ?.substringAfterLast('/')
                         ?.substringBeforeLast('.'),
                     // Video terakhir berganti → bar mini boleh tampil lagi.
@@ -145,7 +157,8 @@ class HomeViewModel @Inject constructor(
                 navigation = HomeNavigation.ToPlayer(
                     path = path,
                     id = id,
-                    title = state.lastPlayedTitle ?: ""
+                    title = state.lastPlayedTitle ?: "",
+                    resumeExisting = playbackSession.hasLiveSession
                 )
             )
         }
