@@ -1,5 +1,7 @@
 package com.azavern.aviplayer.ui.player.components
 
+import androidx.compose.foundation.Canvas
+import com.azavern.aviplayer.player.core.AbRepeatRange
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -49,7 +51,8 @@ fun SeekBarComponent(
     onSeekTo: (Long) -> Unit,
     modifier: Modifier = Modifier,
     /** Posisi pratinjau gesture seek (Milestone 5); mengalahkan posisi asli saat tampil. */
-    previewPositionMs: Long? = null
+    previewPositionMs: Long? = null,
+    abRange: AbRepeatRange = AbRepeatRange()
 ) {
     var scrubbingValue by remember { mutableStateOf<Float?>(null) }
     val displayPosition = scrubbingValue?.toLong() ?: previewPositionMs ?: positionMs
@@ -90,16 +93,23 @@ fun SeekBarComponent(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Color.White.copy(alpha = 0.35f))
+                        .height(12.dp)
                 ) {
+                    Box(Modifier.fillMaxWidth().height(3.dp).align(Alignment.CenterStart)
+                        .clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.35f)))
                     Box(
-                        modifier = Modifier
+                        modifier = Modifier.align(Alignment.CenterStart)
                             .fillMaxWidth(fraction.coerceIn(0f, 1f))
                             .height(3.dp)
                             .background(Color.White)
                     )
+                    Canvas(Modifier.matchParentSize()) {
+                        for (point in listOfNotNull(abRange.startMs, abRange.endMs)) {
+                            val x = (point.toFloat() / durationMs.coerceAtLeast(1)).coerceIn(0f, 1f) * size.width
+                            drawLine(Color.White, androidx.compose.ui.geometry.Offset(x, 0f),
+                                androidx.compose.ui.geometry.Offset(x, size.height), 2.dp.toPx())
+                        }
+                    }
                 }
             },
             modifier = Modifier

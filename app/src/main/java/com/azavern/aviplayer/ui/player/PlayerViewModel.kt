@@ -435,6 +435,28 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
+    fun setAbStart() {
+        if (_uiState.value.isLocked) return
+        _uiState.update { it.copy(abInvalidEnd = false) }
+        playerManager.setAbStart()
+    }
+
+    fun setAbEnd() {
+        if (_uiState.value.isLocked) return
+        val valid = playerManager.setAbEnd()
+        _uiState.update { it.copy(abInvalidEnd = !valid) }
+    }
+
+    fun clearAb() {
+        if (_uiState.value.isLocked) return
+        playerManager.clearAb()
+        _uiState.update { it.copy(abInvalidEnd = false) }
+    }
+
+    fun toggleAb() {
+        if (!_uiState.value.isLocked) playerManager.toggleAb()
+    }
+
     fun resumeAfterPopup(itemId: Long) {
         val state = _uiState.value
         if (state.audioItemId == itemId && !state.isLocked) playerManager.playIfPaused()
@@ -615,6 +637,7 @@ class PlayerViewModel @Inject constructor(
 
     /** Video berakhir: lanjut sesuai mode putar. */
     private fun onPlaybackEnded() {
+        if (playerManager.repeatAbAtEnd()) return
         when (_uiState.value.playbackMode) {
             PlaybackMode.LOOP_ALL -> advanceWrapped()
             PlaybackMode.SHUFFLE -> advanceShuffle()
@@ -839,6 +862,7 @@ class PlayerViewModel @Inject constructor(
 
     private fun onPlayerEvent(event: PlayerEvent) {
         when (event) {
+            is PlayerEvent.AbRepeatChanged -> _uiState.update { it.copy(abRange = event.range, abInvalidEnd = false) }
             is PlayerEvent.PlaybackStateChanged -> {
                 val newState = when (event.playbackState) {
                     Player.STATE_IDLE -> PlayerState.Idle

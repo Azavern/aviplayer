@@ -133,6 +133,7 @@ fun PlayerScreen(
     onSavedSubtitleSelected: (String) -> Unit,
     onSubtitleOutlineChanged: (SubtitleOutline) -> Unit,
     onResumeAfterPopup: (Long) -> Unit,
+    onSetAbStart: () -> Unit, onSetAbEnd: () -> Unit, onToggleAb: () -> Unit, onClearAb: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     // Lencana hasil capture tampil ±1,5 detik, lalu state dibersihkan
@@ -462,6 +463,7 @@ fun PlayerScreen(
                         // sentuhnya, tinggi gugus tidak berubah;
                         // besarnya di Constants.PLAYER_SEEK_BAR_DROP_DP.
                         SeekBarComponent(
+                            abRange = uiState.abRange,
                             positionMs = uiState.currentPositionMs,
                             durationMs = uiState.durationMs,
                             onSeekTo = { noteInteraction(); onSeekTo(it) },
@@ -495,6 +497,8 @@ fun PlayerScreen(
                     playbackMode = uiState.playbackMode,
                     onPlaybackModeSelected = { if (popup.acceptsPopupInput) onPlaybackModeSelected(it) },
                     onOpenAudioTracks = { popup.open(PlayerPopup.AUDIO_TRACKS) },
+                    onOpenAbRepeat = { popup.open(PlayerPopup.AB_REPEAT) },
+                    abButtonModifier = if (popup.settingsFocusDestination == PlayerPopup.AB_REPEAT) Modifier.focusRequester(focus) else Modifier,
                     onOpenSubtitle = {
                         if (popup.acceptsPopupInput) {
                             onSubtitleMenuOpened()
@@ -519,6 +523,8 @@ fun PlayerScreen(
                     onDismiss = popup::closeAll,
                     dismissButtonModifier = Modifier.focusRequester(focus)
                 )
+                PlayerPopup.AB_REPEAT -> AbRepeatPicker(uiState.abRange, uiState.abInvalidEnd, focus,
+                    onSetAbStart, onSetAbEnd, onToggleAb, onClearAb)
                 PlayerPopup.SUBTITLE -> SubtitlePicker(
                     state = uiState.subtitle,
                     folders = uiState.subtitleFolders,

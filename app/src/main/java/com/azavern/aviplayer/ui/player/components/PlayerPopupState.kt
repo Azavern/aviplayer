@@ -10,7 +10,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-internal enum class PlayerPopup { SETTINGS, AUDIO_TRACKS, SUBTITLE }
+internal enum class PlayerPopup { SETTINGS, AUDIO_TRACKS, SUBTITLE, AB_REPEAT }
 
 internal class PlayerPopupState(
     private val scope: CoroutineScope,

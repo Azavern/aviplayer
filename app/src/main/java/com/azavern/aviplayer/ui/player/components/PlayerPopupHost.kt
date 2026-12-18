@@ -88,6 +88,7 @@ internal fun PlayerPopupHost(
                         PlayerPopup.SETTINGS -> R.string.player_action_playback_mode
                         PlayerPopup.AUDIO_TRACKS -> R.string.player_audio_tracks
                         PlayerPopup.SUBTITLE -> R.string.player_subtitle
+                        PlayerPopup.AB_REPEAT -> R.string.player_ab_repeat
                     }
                 )
                 BoxWithConstraints(Modifier.fillMaxSize()) {

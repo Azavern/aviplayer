@@ -462,6 +462,8 @@ Popup Subtitle juga mengelola beberapa folder terotorisasi lewat pemilih folder 
 
 Subtitle SRT/VTT memakai teks putih dengan latar transparan dalam area aman di antara kontrol atas dan bawah. Ukuran teks mengikuti skala font sistem. Pengaturan **Outline subtitle** berlaku untuk semua video dan disimpan. **Ikuti file** (bawaan) dan **Selalu aktif** menambahkan outline hitam pada SRT/VTT. **Nonaktif** menghilangkan outline aplikasi.
 
+Panel **Ulangi A–B** mengatur A dan B dari posisi video, mengaktifkan atau mematikan loop, dan menghapus rentang sesi. B harus sesudah A. A saja belum mengulang. Seekbar memberi penanda pada kedua titik. Seek manual keluar rentang mematikan loop, sementara Next/Prev membuang rentang item lama. Loop A–B mendahului mode putar antrean.
+
 ### 7.5 Seek bar kustom
 - **Bukan** slider M3 bawaan; dibuat kustom agar warna dapat diatur penuh. Datar (tanpa bayangan) karena berada di atas video.
 - *Track* latar: warna sekunder redup. *Track* progres: **warna aksen** tema. *Thumb* dapat diseret.

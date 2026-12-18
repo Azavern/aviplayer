@@ -34,6 +34,22 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 class VideoPlayerManager(private val context: Context) {
 
     private var exoPlayer: ExoPlayer? = null
+    private var abRange = AbRepeatRange()
+    private var abSeeking = false
+    private var repeatOne = false
+    private val abHandler = Handler(android.os.Looper.getMainLooper())
+    private val abTick = object : Runnable {
+        override fun run() {
+            val active = exoPlayer ?: return
+            if (abRange.enabled) {
+                val end = requireNotNull(abRange.endMs)
+                if (abSeeking && active.playbackState == Player.STATE_READY && active.currentPosition < end) abSeeking = false
+                if (!abSeeking && active.playWhenReady &&
+                    (active.currentPosition >= end || active.playbackState == Player.STATE_ENDED)) repeatAbAtEnd()
+            }
+            if (abRange.enabled) abHandler.postDelayed(this, 20)
+        }
+    }
     private var eventListener: PlayerEventListener? = null
     private var itemId: Long? = null
     private var mediaId: String? = null
@@ -73,6 +89,7 @@ class VideoPlayerManager(private val context: Context) {
     ) {
         val active = player
         if (this.itemId != itemId) {
+            updateAbRange(AbRepeatRange())
             selectedAudioOverride = null
             pendingAudioRules = rules
         }
@@ -89,6 +106,9 @@ class VideoPlayerManager(private val context: Context) {
         active.prepare()
         active.playWhenReady = playWhenReady
         isReleased = false
+        abSeeking = false
+        abHandler.removeCallbacks(abTick)
+        if (abRange.enabled) abHandler.post(abTick)
     }
 
     fun selectAudioTrack(id: String) {
@@ -204,7 +224,52 @@ class VideoPlayerManager(private val context: Context) {
     }
 
     fun seekTo(positionMs: Long) {
-        exoPlayer?.seekTo(positionMs.coerceAtLeast(0L))
+        val target = positionMs.coerceAtLeast(0L)
+        val next = abRange.afterManualSeek(target)
+        if (next != abRange) updateAbRange(next)
+        abSeeking = false
+        exoPlayer?.seekTo(target)
+    }
+
+    fun setAbStart() { updateAbRange(abRange.withStart(getCurrentPosition())) }
+
+    fun setAbEnd(): Boolean {
+        val next = abRange.withEnd(getCurrentPosition()) ?: return false
+        updateAbRange(next)
+        return true
+    }
+
+    fun clearAb() { updateAbRange(AbRepeatRange()) }
+
+    fun toggleAb() {
+        if (abRange.startMs == null || abRange.endMs == null) return
+        updateAbRange(abRange.copy(enabled = !abRange.enabled))
+        if (abRange.enabled && (getCurrentPosition() < requireNotNull(abRange.startMs) ||
+                getCurrentPosition() >= requireNotNull(abRange.endMs))) {
+            exoPlayer?.seekTo(requireNotNull(abRange.startMs))
+        }
+    }
+
+    private fun updateAbRange(range: AbRepeatRange) {
+        abRange = range
+        abSeeking = false
+        exoPlayer?.repeatMode = if (repeatOne && !range.enabled) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+        eventListener?.dispatch(PlayerEvent.AbRepeatChanged(range))
+        abHandler.removeCallbacks(abTick)
+        if (range.enabled && exoPlayer != null) abHandler.post(abTick)
+    }
+
+    /** Claim the end event before the queue can advance. */
+    fun repeatAbAtEnd(): Boolean {
+        if (!abRange.enabled) return false
+        val active = exoPlayer ?: return false
+        if (!abSeeking) {
+            abSeeking = true
+            val playing = active.playWhenReady
+            active.seekTo(requireNotNull(abRange.startMs))
+            if (playing && active.playbackState == Player.STATE_ENDED) active.play()
+        }
+        return true
     }
 
     /** Maju [stepMs] dari posisi sekarang. */
@@ -239,7 +304,8 @@ class VideoPlayerManager(private val context: Context) {
      * Wajib diterapkan ulang sesudah [prepare] seperti [setMuted].
      */
     fun setRepeatOne(enabled: Boolean) {
-        exoPlayer?.repeatMode = if (enabled) {
+        repeatOne = enabled
+        exoPlayer?.repeatMode = if (enabled && !abRange.enabled) {
             Player.REPEAT_MODE_ONE
         } else {
             Player.REPEAT_MODE_OFF
@@ -263,6 +329,8 @@ class VideoPlayerManager(private val context: Context) {
 
     /** Lepas player sepenuhnya. Aman dipanggil lebih dari sekali. */
     fun release() {
+        abHandler.removeCallbacks(abTick)
+        abSeeking = false
         mediaId = null
         audioOptions = emptyList()
         pendingAudioFallback = null

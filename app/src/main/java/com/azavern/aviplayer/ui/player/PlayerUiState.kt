@@ -1,6 +1,7 @@
 package com.azavern.aviplayer.ui.player
 
 import android.net.Uri
+import com.azavern.aviplayer.player.core.AbRepeatRange
 import androidx.media3.common.text.Cue
 import com.azavern.aviplayer.data.model.SubtitleFolder
 import com.azavern.aviplayer.data.model.SavedSubtitle
@@ -36,6 +37,8 @@ data class PlayerSubtitleState(
 
 /** State layar Player selama satu sesi. */
 data class PlayerUiState(
+    val abRange: AbRepeatRange = AbRepeatRange(),
+    val abInvalidEnd: Boolean = false,
     val playerState: PlayerState = PlayerState.Idle,
     val isPlaying: Boolean = false,
     val currentPositionMs: Long = 0L,

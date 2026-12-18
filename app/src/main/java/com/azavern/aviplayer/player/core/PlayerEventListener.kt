@@ -11,6 +11,7 @@ sealed class PlayerEvent {
     /** Konstanta state Media3: Player.STATE_IDLE/BUFFERING/READY/ENDED. */
     data class PlaybackStateChanged(val playbackState: Int) : PlayerEvent()
     data class IsPlayingChanged(val isPlaying: Boolean) : PlayerEvent()
+    data class AbRepeatChanged(val range: AbRepeatRange) : PlayerEvent()
     data class Error(val message: String) : PlayerEvent()
     data class AudioTracksChanged(val itemId: Long, val tracks: List<AudioTrackOption>) : PlayerEvent()
     data class AudioTrackRestored(val itemId: Long) : PlayerEvent()

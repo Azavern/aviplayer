@@ -170,7 +170,11 @@ class PlayerActivity : ComponentActivity() {
                     onSubtitleMenuOpened = viewModel::onSubtitleMenuOpened,
                     onSavedSubtitleSelected = viewModel::selectSavedSubtitle,
                     onSubtitleOutlineChanged = viewModel::setSubtitleOutline,
-                    onResumeAfterPopup = viewModel::resumeAfterPopup
+                    onResumeAfterPopup = viewModel::resumeAfterPopup,
+                    onSetAbStart = viewModel::setAbStart,
+                    onSetAbEnd = viewModel::setAbEnd,
+                    onToggleAb = viewModel::toggleAb,
+                    onClearAb = viewModel::clearAb
                 )
             }
         }

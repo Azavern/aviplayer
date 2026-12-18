@@ -152,6 +152,16 @@
     <string name="player_action_playback_mode">Pengaturan pemutaran</string>
     <string name="player_menu_volume">Volume</string>
     <string name="player_audio_tracks">Trek Audio</string>
+    <string name="player_ab_repeat">Ulangi A–B</string>
+    <string name="player_ab_points">A %1$s · B %2$s</string>
+    <string name="player_ab_active">A–B aktif</string>
+    <string name="player_ab_inactive">A–B tidak aktif</string>
+    <string name="player_ab_invalid">Titik B harus sesudah titik A.</string>
+    <string name="player_ab_set_a">Atur A di posisi sekarang</string>
+    <string name="player_ab_set_b">Atur B di posisi sekarang</string>
+    <string name="player_ab_enable">Aktifkan A–B</string>
+    <string name="player_ab_disable">Matikan A–B</string>
+    <string name="player_ab_clear">Hapus A dan B</string>
     <string name="player_subtitle">Subtitle</string>
     <string name="player_subtitle_folders">Folder subtitle</string>
     <string name="player_subtitle_add_folder">Tambah folder subtitle</string>
