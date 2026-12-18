@@ -184,6 +184,7 @@ class FileScannerDataSource @Inject constructor(
             MediaStore.Video.Media.SIZE,
             MediaStore.Video.Media.BUCKET_DISPLAY_NAME,
             MediaStore.Video.Media.DATE_ADDED,
+            MediaStore.Video.Media.DATE_MODIFIED,
             MediaStore.Video.Media.WIDTH,
             MediaStore.Video.Media.HEIGHT
         )
@@ -202,6 +203,7 @@ class FileScannerDataSource @Inject constructor(
             val sizeIdx = c.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
             val bucketIdx = c.getColumnIndexOrThrow(MediaStore.Video.Media.BUCKET_DISPLAY_NAME)
             val dateIdx = c.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_ADDED)
+            val modifiedIdx = c.getColumnIndex(MediaStore.Video.Media.DATE_MODIFIED)
             val widthIdx = c.getColumnIndexOrThrow(MediaStore.Video.Media.WIDTH)
             val heightIdx = c.getColumnIndexOrThrow(MediaStore.Video.Media.HEIGHT)
             while (c.moveToNext()) {
@@ -219,7 +221,8 @@ class FileScannerDataSource @Inject constructor(
                     sizeBytes = c.getLong(sizeIdx),
                     folderName = c.getString(bucketIdx) ?: File(folderPath).name.orEmpty(),
                     folderPath = folderPath,
-                    dateAdded = c.getLong(dateIdx),
+                    dateAdded = if (c.isNull(dateIdx)) 0L else c.getLong(dateIdx),
+                    dateModified = if (modifiedIdx >= 0 && !c.isNull(modifiedIdx)) c.getLong(modifiedIdx) else 0L,
                     thumbnailPath = path,
                     width = c.getInt(widthIdx),
                     height = c.getInt(heightIdx)

@@ -137,13 +137,15 @@ class VideoRepository @Inject constructor(
     private fun comparatorFor(config: SortConfig): Comparator<VideoItem> {
         val base: Comparator<VideoItem> = when (config.field) {
             SortField.NAME -> compareBy { it.name.lowercase() }
-            SortField.TIME -> compareBy { it.dateAdded }
+            SortField.TIME -> compareBy { if (it.dateModified > 0L) it.dateModified else it.dateAdded.coerceAtLeast(0L) }
             SortField.SIZE -> compareBy { it.sizeBytes }
             SortField.DURATION -> compareBy { it.durationMs }
         }
         // Pemutus seri: nama, supaya urutan stabil dan terprediksi
         // (mis. banyak video berdurasi sama).
-        val withTieBreak = base.thenBy { it.name.lowercase() }
+        val withNameTieBreak = base.thenBy { it.name.lowercase() }
+        // Tanggal kosong/seri dengan nama sama tetap terurut berdasarkan lokasi file.
+        val withTieBreak = if (config.field == SortField.TIME) withNameTieBreak.thenBy { it.path } else withNameTieBreak
         return if (config.ascending) withTieBreak else withTieBreak.reversed()
     }
 }

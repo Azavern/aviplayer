@@ -296,6 +296,7 @@
     <string name="home_info_resolution">Resolusi</string>
     <string name="home_info_format">Format</string>
     <string name="home_info_added">Ditambahkan</string>
+    <string name="home_info_modified">Diubah</string>
     <string name="home_info_close">Tutup</string>
     <string name="home_info_unavailable">Tidak tersedia</string>
     <string name="home_action_select">Pilih</string>

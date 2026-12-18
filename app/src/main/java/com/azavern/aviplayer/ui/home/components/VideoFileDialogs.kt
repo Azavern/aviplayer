@@ -114,8 +114,14 @@ fun FileInfoDialog(
     // DATE_ADDED MediaStore bernilai 0 saat tanggal tidak tersedia.
     val addedDate = remember(video.dateAdded, unavailable) {
         if (video.dateAdded > 0L) {
-            SimpleDateFormat("d MMMM yyyy, HH:mm", Locale.forLanguageTag("id-ID"))
+            SimpleDateFormat("d MMMM yyyy, HH:mm:ss", Locale.forLanguageTag("id-ID"))
                 .format(Date(video.dateAdded * 1000L))
+        } else unavailable
+    }
+    val modifiedDate = remember(video.dateModified, unavailable) {
+        if (video.dateModified > 0L) {
+            SimpleDateFormat("d MMMM yyyy, HH:mm:ss", Locale.forLanguageTag("id-ID"))
+                .format(Date(video.dateModified * 1000L))
         } else unavailable
     }
     val fields = buildList {
@@ -128,6 +134,7 @@ fun FileInfoDialog(
             add(stringResource(R.string.home_info_format) to extension.uppercase())
         }
         add(stringResource(R.string.home_info_added) to addedDate)
+        add(stringResource(R.string.home_info_modified) to modifiedDate)
     }
     val containerColor = AlertDialogDefaults.containerColor
     val colors = MaterialTheme.colorScheme

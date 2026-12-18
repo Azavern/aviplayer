@@ -324,6 +324,8 @@ Menu menempel pada tombol titik tiga dan menyorot baris video selama terbuka. Me
 
 **Informasi File** tampil sebagai dialog tengah. Label berada di kolom kiri dan nilai di kanan. Nama file dan lokasi tampil utuh dengan pembungkusan baris. Isi tabel dapat digulir dalam tinggi terbatas, sementara tombol **Tutup** tetap di luar guliran. Resolusi, lokasi, dan tanggal yang tidak tersedia ditandai di tabel.
 
+Urutan **Waktu** di pustaka memakai tanggal file **Diubah** dari MediaStore. Jika nilainya tidak tersedia, gunakan **Ditambahkan**. Tanggal seri diurutkan menurut nama lalu lokasi file agar stabil. Dialog informasi file menampilkan kedua tanggal secara terpisah; tanggal yang kosong ditampilkan sebagai tidak tersedia.
+
 ### 4.3 Placeholder shimmer
 Beberapa baris shimmer yang meniru item (thumbnail 16:9 + dua baris teks). Warna shimmer Terang: `#E0E3F2` → `#F2F3FA` → `#E0E3F2`, radius 12dp, 1500ms; padanan tonal pada Gelap/AMOLED.
 
