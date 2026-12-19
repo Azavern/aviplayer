@@ -1,0 +1,7 @@
+A3 **2.3.0 (`versionCode` 8)** sudah di-push ke `origin/main` tanpa force. HEAD lokal dan remote sama, working tree bersih, dan commit berisi 13 file. [Commit `aefa74de4c92df4c8012e134161fe002a466d4f7`](https://github.com/Azavern/aviplayer/commit/aefa74de4c92df4c8012e134161fe002a466d4f7)
+
+Dua peringatan lint baru, dari 25 menjadi 27, sama-sama `ModifierParameter`. Lint menyarankan nama `modifier` untuk `dismissButtonModifier` di `AudioTrackPicker.kt` dan `audioButtonModifier` di `PlayerSettingsMenu.kt`. Keduanya dipakai untuk memasang fokus pada tombol Tutup dan baris Trek Audio. Temuannya soal konvensi penamaan dan tidak menunjukkan risiko perilaku, jadi kode yang lolos tes Redmi dipertahankan apa adanya. [Laporan lint](../../../../app/build/reports/lint-results-debug.html)
+
+`TitleStyleEditor.kt` ikut berubah karena pratinjau judul memakai `TitleDisplay`. Setelah panel pindah ke host popup, `TitleDisplay` tidak lagi menerima argumen mode putar, volume, dan kecerahan. Pemanggil pratinjau disesuaikan tanpa mengubah perilakunya.
+
+Ledger lokal sudah mencatat hasil tes Redmi dan hash commit. Tidak ada tag atau GitHub Release, dan tahap subtitle belum dimulai. [Ledger planning](../../../plan/PLANNING-road_to_3.0.0.md)
