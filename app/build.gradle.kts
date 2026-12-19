@@ -17,8 +17,8 @@ android {
         applicationId = "com.azavern.aviplayer"
         minSdk = 29
         targetSdk = 35
-        versionCode = 17
-        versionName = "2.10.0"
+        versionCode = 18
+        versionName = "2.10.1"
     }
 
     buildTypes {

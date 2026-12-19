@@ -336,7 +336,7 @@ Beberapa baris shimmer yang meniru item (thumbnail 16:9 + dua baris teks). Warna
 ### 5.1 Daftar folder
 Daftar bergulir dalam 1, 2, 3, atau 4 kolom dengan jarak antarkartu 8dp. Ikon Tampilan folder di header membuka pilihan dan menandai mode aktif. Aplikasi menyimpan pilihan. Reset mengembalikan bawaan **4 kolom**.
 
-Setiap kartu menampilkan ikon folder berwarna aksen, nama dalam satu baris dengan elipsis, dan jumlah video. Pada mode 1 kolom, ikon berada di samping nama dan jumlah. Pada mode 2, 3 dan 4 kolom, ikon berada di atas teks. Opsi 3 kolom memakai ikon dan padding yang mengikuti lebar sel, teks terpusat, dan nama hingga dua baris. Penambahan opsi tidak mengubah pilihan tersimpan atau bawaan 4 kolom.
+Setiap kartu menampilkan ikon folder berwarna aksen, nama dengan elipsis, dan jumlah video. Pada mode 1 kolom, ikon berada di samping nama satu baris dan jumlah; ukuran kotak ikon mengikuti 20% lebar sel dengan batas 48–96dp. Pada mode 2, 3 dan 4 kolom, ikon memenuhi lebar konten di atas teks terpusat dengan nama hingga dua baris. Inset horizontal mengikuti 4% lebar sel dengan batas 4–12dp per sisi. Gambar folder Material mengisi 20/24 lebar kotak ikonnya. Ukuran ikon tidak mengubah pilihan tersimpan atau bawaan 4 kolom.
 
 Ketuk kartu untuk membuka folder. Tekan lama untuk melihat nama lengkap, jumlah video, dan lokasi dalam dialog. Lokasi hanya tampil ketika informasi diminta. Folder bernama sama tetap memakai path masing-masing sebagai kunci daftar.
 

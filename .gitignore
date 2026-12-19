@@ -19,6 +19,15 @@ keystore.properties
 captures/
 .externalNativeBuild/
 .cxx/
-/docs/
+/docs/*
+!/docs/codex/
+/docs/codex/*
+!/docs/codex/answer/
+/docs/codex/answer/*
+!/docs/codex/answer/001/
+/docs/codex/answer/001/*
+!/docs/codex/answer/001/answer_025.md
+!/docs/codex/answer/001/answer_026.md
+!/docs/codex/answer/001/answer_027.md
 /dariku/
 /app/release/

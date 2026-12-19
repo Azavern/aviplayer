@@ -33,6 +33,15 @@ import com.azavern.aviplayer.data.model.FolderGridLayout
 import com.azavern.aviplayer.data.model.FolderItem
 import com.azavern.aviplayer.ui.theme.withTabularNumbers
 
+private object FolderIconDimensions {
+    const val GridInsetFraction = 0.04f
+    val GridInsetMin = 4.dp
+    val GridInsetMax = 12.dp
+    const val ListWidthFraction = 0.20f
+    val ListMin = 48.dp
+    val ListMax = 96.dp
+}
+
 @Composable
 fun FolderGridItem(
     folder: FolderItem,
@@ -58,33 +67,29 @@ fun FolderGridItem(
             )
     ) {
         when (layout) {
-            FolderGridLayout.LIST -> Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                FolderGridIcon(Modifier.size(32.dp))
-                FolderGridLabels(folder, compact = false, modifier = Modifier.weight(1f))
+            FolderGridLayout.LIST -> BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val icon = (maxWidth * FolderIconDimensions.ListWidthFraction)
+                    .coerceIn(FolderIconDimensions.ListMin, FolderIconDimensions.ListMax)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FolderGridIcon(Modifier.size(icon))
+                    FolderGridLabels(folder, compact = false, modifier = Modifier.weight(1f))
+                }
             }
-            FolderGridLayout.MEDIUM -> BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val inset = (maxWidth * 0.07f).coerceIn(6.dp, 12.dp)
-                val icon = (maxWidth * 0.40f).coerceIn(32.dp, 56.dp)
+            FolderGridLayout.GRID, FolderGridLayout.MEDIUM, FolderGridLayout.COMPACT -> BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val inset = (maxWidth * FolderIconDimensions.GridInsetFraction)
+                    .coerceIn(FolderIconDimensions.GridInsetMin, FolderIconDimensions.GridInsetMax)
+                val icon = (maxWidth - inset * 2).coerceAtLeast(0.dp)
                 val gap = (maxWidth * 0.06f).coerceIn(6.dp, 10.dp)
-                Column(Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 12.dp),
+                Column(Modifier.fillMaxWidth().padding(horizontal = inset, vertical = if (compact) 8.dp else 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     FolderGridIcon(Modifier.size(icon))
                     Spacer(Modifier.height(gap))
-                    FolderGridLabels(folder, compact = false, centered = true, maxLines = 2)
+                    FolderGridLabels(folder, compact = compact, centered = true, maxLines = 2)
                 }
-            }
-            FolderGridLayout.GRID, FolderGridLayout.COMPACT -> Column(
-                modifier = Modifier.fillMaxWidth()
-                    .padding(horizontal = if (compact) 5.dp else 16.dp, vertical = if (compact) 8.dp else 16.dp),
-                horizontalAlignment = if (compact) Alignment.CenterHorizontally else Alignment.Start
-            ) {
-                FolderGridIcon(Modifier.size(if (compact) 24.dp else 40.dp))
-                Spacer(Modifier.height(if (compact) 4.dp else 10.dp))
-                FolderGridLabels(folder, compact)
             }
         }
     }
