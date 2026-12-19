@@ -35,6 +35,8 @@ import com.azavern.aviplayer.ui.customization.CustomizationViewModel
 fun CustomizationScreen(
     viewModel: CustomizationViewModel,
     onBackClick: () -> Unit,
+    onChooseBackgroundFile: () -> Unit,
+    onChooseBackgroundFolder: () -> Unit,
     phonePermissionGranted: Boolean,
     phonePermissionDenied: Boolean,
     onIgnorePhoneChanged: (Boolean) -> Unit,
@@ -160,6 +162,12 @@ fun CustomizationScreen(
                         saveFailed = uiState.audioSaveFailed,
                         onEnabledChange = viewModel::onAudioEnabled,
                         onVolumeChange = viewModel::onAudioVolumeChanged,
+                        sourceBusy = uiState.backgroundSourceBusy,
+                        sourceFailure = uiState.backgroundSourceFailure,
+                        onChooseFile = onChooseBackgroundFile,
+                        onChooseFolder = onChooseBackgroundFolder,
+                        onDefaultSource = { viewModel.selectBackgroundSource(com.azavern.aviplayer.data.model.BackgroundSourceKind.DEFAULT) },
+                        onCancelSource = viewModel::cancelBackgroundSelection,
                         onPreview = viewModel::onPreviewSplash,
                         onRetry = viewModel::onRetryAudio
                     )

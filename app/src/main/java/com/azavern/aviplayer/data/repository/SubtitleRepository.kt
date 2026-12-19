@@ -28,7 +28,8 @@ import kotlinx.coroutines.withContext
 @Singleton
 class SubtitleRepository internal @Inject constructor(
     private val database: AppDatabase,
-    private val documents: SubtitleDocumentSource
+    private val documents: SubtitleDocumentSource,
+    private val grants: ReadPermissionRepository
 ) {
     private val dao = database.subtitlePreferenceDao()
     private val changes = Mutex()
@@ -119,14 +120,14 @@ class SubtitleRepository internal @Inject constructor(
         withContext(NonCancellable) {
             var saved = false
             try {
-                documents.keepReadPermission(uri)
+                grants.retain(uri)
                 val name = documents.folderName(uri) ?: throw IOException("Folder unavailable")
                 dao.saveFolder(SubtitleFolderEntity(uri.toString(), name))
                 saved = true
             } catch (_: IllegalArgumentException) {
                 throw IOException("Folder unavailable")
             } finally {
-                if (!saved && !granted) documents.releaseReadPermission(uri)
+                if (!saved && !granted) grants.releaseIfUnused(uri)
             }
         }
         SubtitleUpdate(SubtitleResult.Default)
@@ -135,7 +136,7 @@ class SubtitleRepository internal @Inject constructor(
     internal suspend fun removeFolder(uri: String): SubtitleUpdate = withDocumentAccess {
         withContext(NonCancellable) {
             dao.deleteFolder(uri)
-            documents.releaseReadPermission(uri.toUri())
+            grants.releaseIfUnused(uri.toUri())
         }
         SubtitleUpdate(SubtitleResult.Default)
     }
@@ -183,7 +184,7 @@ class SubtitleRepository internal @Inject constructor(
         val newlyGranted = folder == null && !documents.hasReadPermission(uri)
         if (newlyGranted) {
             try {
-                documents.keepReadPermission(uri)
+                grants.retain(uri)
             } catch (_: SecurityException) {
                 return SubtitleResult.Failed(SubtitleFailure.PERMISSION)
             }
@@ -219,7 +220,7 @@ class SubtitleRepository internal @Inject constructor(
 
     private suspend fun releaseIfUnused(uri: Uri) {
         try {
-            if (!dao.uses(uri.toString())) documents.releaseReadPermission(uri)
+            if (!dao.uses(uri.toString())) grants.releaseIfUnused(uri)
         } catch (_: SecurityException) {
             // The provider can revoke this grant before cleanup.
         } catch (_: SQLException) {

@@ -37,6 +37,34 @@ class CustomizationActivity : ComponentActivity() {
         if (granted) viewModel.setIgnorePhoneInterruption(false)
     }
 
+    private val backgroundFilePicker = registerForActivityResult(object : ActivityResultContracts.OpenDocument() {
+        override fun createIntent(context: android.content.Context, input: Array<String>): Intent =
+            super.createIntent(context, input).apply {
+                flags = (flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION.inv()) or Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+            }
+    }) { uri -> if (uri != null) viewModel.selectBackgroundSource(com.azavern.aviplayer.data.model.BackgroundSourceKind.FILE, uri) }
+
+    private val backgroundFolderPicker = registerForActivityResult(object : ActivityResultContracts.OpenDocumentTree() {
+        override fun createIntent(context: android.content.Context, input: android.net.Uri?): Intent =
+            super.createIntent(context, input).apply {
+                flags = (flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION.inv()) or Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+            }
+    }) { uri -> if (uri != null) viewModel.selectBackgroundSource(com.azavern.aviplayer.data.model.BackgroundSourceKind.FOLDER, uri) }
+
+    private fun openBackgroundFile() {
+        try { backgroundFilePicker.launch(arrayOf("audio/*")) }
+        catch (_: android.content.ActivityNotFoundException) { viewModel.onBackgroundPickerUnavailable() }
+        catch (_: SecurityException) { viewModel.onBackgroundPickerUnavailable() }
+    }
+
+    private fun openBackgroundFolder() {
+        try { backgroundFolderPicker.launch(null) }
+        catch (_: android.content.ActivityNotFoundException) { viewModel.onBackgroundPickerUnavailable() }
+        catch (_: SecurityException) { viewModel.onBackgroundPickerUnavailable() }
+    }
+
     private fun setIgnorePhone(ignore: Boolean) {
         if (ignore || phonePermissionGranted) viewModel.setIgnorePhoneInterruption(ignore)
         else phonePermission.launch(Manifest.permission.READ_PHONE_STATE)
@@ -57,6 +85,8 @@ class CustomizationActivity : ComponentActivity() {
                 CustomizationScreen(
                     viewModel = viewModel,
                     onBackClick = { finish() },
+                    onChooseBackgroundFile = ::openBackgroundFile,
+                    onChooseBackgroundFolder = ::openBackgroundFolder,
                     phonePermissionGranted = phonePermissionGranted,
                     phonePermissionDenied = phonePermissionDenied,
                     onIgnorePhoneChanged = ::setIgnorePhone,

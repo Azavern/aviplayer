@@ -16,5 +16,6 @@ data class AudioLevel(
 
 data class AudioConfig(
     val splash: AudioLevel = AudioLevel(),
-    val background: AudioLevel = AudioLevel()
+    val background: AudioLevel = AudioLevel(),
+    val source: BackgroundSource = BackgroundSource()
 )

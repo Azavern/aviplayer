@@ -24,6 +24,10 @@ internal interface PcmSource : Closeable {
     fun rewind()
 }
 
+internal interface SeekablePcmSource : PcmSource {
+    fun seekToFrame(frame: Long)
+}
+
 /**
  * Keeps the intro and two bounded PCM windows. At EOF the tail blends into the
  * intro. The decoder then skips the intro already delivered in the blend.
@@ -35,6 +39,20 @@ internal class LoopingPcm private constructor(private val decoder: PcmSource) : 
     private var length = 0
     private var nextLength = 0
     private var cursor = 0
+    var positionFrames = 0L
+        private set
+
+    fun resumeAt(frame: Long) {
+        if (frame <= 0) return
+        val seekable = decoder as? SeekablePcmSource ?: return
+        val target = frame.coerceAtMost(((BED_END_SAMPLES - BED_START_SAMPLES) / CHANNELS - 1).toLong())
+        seekable.seekToFrame(target)
+        length = decoder.read(current)
+        check(length > 0)
+        nextLength = decoder.read(next)
+        cursor = 0
+        positionFrames = target
+    }
 
     private fun prime() {
         length = decoder.read(current)
@@ -55,8 +73,10 @@ internal class LoopingPcm private constructor(private val decoder: PcmSource) : 
 
     fun advance() {
         cursor += CHANNELS
+        positionFrames++
         if (nextLength < next.size) {
             if (cursor < length + nextLength) return
+            positionFrames = (intro.size / CHANNELS).toLong()
             decoder.rewind()
             check(decoder.read(current) == intro.size) { "Backsound intro could not be read" }
             length = decoder.read(current)
@@ -93,13 +113,14 @@ internal class LoopingPcm private constructor(private val decoder: PcmSource) : 
 private class Mp3PcmDecoder(
     private val extractor: MediaExtractor,
     private val codec: MediaCodec
-) : PcmSource {
+) : SeekablePcmSource {
     private val info = MediaCodec.BufferInfo()
     private var outputIndex = -1
     private var samples: ShortBuffer? = null
     private var inputEnded = false
     private var outputEnded = false
     private var samplesRead = 0
+    private var seekUs = 0L
     private val skipBuffer = ShortArray(OUTPUT_RATE * CHANNELS / 10)
 
     override fun read(target: ShortArray): Int {
@@ -135,8 +156,17 @@ private class Mp3PcmDecoder(
                     outputIndex = index
                     outputEnded = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
                     if (info.size > 0) {
-                        return checkNotNull(codec.getOutputBuffer(index))
-                            .order(ByteOrder.nativeOrder()).asShortBuffer().also { samples = it }
+                        val buffer = checkNotNull(codec.getOutputBuffer(index)).order(ByteOrder.nativeOrder()).asShortBuffer()
+                        val skip = if (seekUs > 0) (((seekUs - info.presentationTimeUs).coerceAtLeast(0) * OUTPUT_RATE / 1_000_000) * CHANNELS)
+                            .coerceAtMost(buffer.remaining().toLong()).toInt() else 0
+                        buffer.position(buffer.position() + skip)
+                        if (buffer.hasRemaining()) {
+                            seekUs = 0
+                            samples = buffer
+                            return buffer
+                        }
+                        releaseOutput()
+                        continue
                     }
                     releaseOutput()
                 }
@@ -166,7 +196,20 @@ private class Mp3PcmDecoder(
         samples = null
     }
 
+    override fun seekToFrame(frame: Long) {
+        if (outputIndex >= 0) releaseOutput()
+        samplesRead = (BED_START_SAMPLES.toLong() + frame * CHANNELS).coerceAtMost((BED_END_SAMPLES - CHANNELS).toLong()).toInt()
+        seekUs = samplesRead.toLong() * 1_000_000 / (OUTPUT_RATE * CHANNELS)
+        extractor.seekTo(seekUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+        codec.flush()
+        outputIndex = -1
+        samples = null
+        inputEnded = false
+        outputEnded = false
+    }
+
     override fun rewind() {
+        seekUs = 0
         extractor.seekTo(0, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
         codec.flush()
         outputIndex = -1

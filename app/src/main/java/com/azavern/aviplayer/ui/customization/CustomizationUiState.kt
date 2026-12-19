@@ -34,6 +34,8 @@ data class CustomizationUiState(
     val selectedSlotA: CustomizationViewModel.SlotPosition? = null,
     val audio: AppAudioState = AppAudioState(),
     val audioSaveFailed: Boolean = false,
+    val backgroundSourceBusy: Boolean = false,
+    val backgroundSourceFailure: com.azavern.aviplayer.data.model.BackgroundFailure? = null,
     val audioTrackSettings: AudioTrackSettings? = null,
     val storedFolderAudio: List<StoredFolderAudio> = emptyList(),
     val audioTrackSettingsFailed: Boolean = false,

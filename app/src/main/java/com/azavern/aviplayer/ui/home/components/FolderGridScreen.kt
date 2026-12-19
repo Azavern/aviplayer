@@ -97,6 +97,7 @@ fun FolderGridScreen(
                     val placeholderHeight = when (layout) {
                         FolderGridLayout.LIST -> 64.dp
                         FolderGridLayout.GRID -> 132.dp
+                        FolderGridLayout.MEDIUM -> 116.dp
                         FolderGridLayout.COMPACT -> 84.dp
                     }
                     items(count = layout.columns * 3) {
@@ -191,7 +192,7 @@ private fun FolderGridHeader(
                     imageVector = when (layout) {
                         FolderGridLayout.LIST -> Icons.AutoMirrored.Outlined.ViewList
                         FolderGridLayout.GRID -> Icons.Outlined.ViewModule
-                        FolderGridLayout.COMPACT -> Icons.Outlined.GridView
+                        FolderGridLayout.MEDIUM, FolderGridLayout.COMPACT -> Icons.Outlined.GridView
                     },
                     contentDescription = stringResource(R.string.home_folder_view)
                 )

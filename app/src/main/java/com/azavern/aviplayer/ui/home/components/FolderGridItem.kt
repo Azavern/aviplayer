@@ -1,6 +1,7 @@
 package com.azavern.aviplayer.ui.home.components
 
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -65,6 +66,17 @@ fun FolderGridItem(
                 FolderGridIcon(Modifier.size(32.dp))
                 FolderGridLabels(folder, compact = false, modifier = Modifier.weight(1f))
             }
+            FolderGridLayout.MEDIUM -> BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val inset = (maxWidth * 0.07f).coerceIn(6.dp, 12.dp)
+                val icon = (maxWidth * 0.40f).coerceIn(32.dp, 56.dp)
+                val gap = (maxWidth * 0.06f).coerceIn(6.dp, 10.dp)
+                Column(Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    FolderGridIcon(Modifier.size(icon))
+                    Spacer(Modifier.height(gap))
+                    FolderGridLabels(folder, compact = false, centered = true, maxLines = 2)
+                }
+            }
             FolderGridLayout.GRID, FolderGridLayout.COMPACT -> Column(
                 modifier = Modifier.fillMaxWidth()
                     .padding(horizontal = if (compact) 5.dp else 16.dp, vertical = if (compact) 8.dp else 16.dp),
@@ -89,8 +101,8 @@ private fun FolderGridIcon(modifier: Modifier) {
 }
 
 @Composable
-private fun FolderGridLabels(folder: FolderItem, compact: Boolean, modifier: Modifier = Modifier) {
-    val alignment = if (compact) TextAlign.Center else TextAlign.Start
+private fun FolderGridLabels(folder: FolderItem, compact: Boolean, modifier: Modifier = Modifier, centered: Boolean = compact, maxLines: Int = 1) {
+    val alignment = if (centered) TextAlign.Center else TextAlign.Start
     Column(modifier) {
         Text(
             text = folder.name,
@@ -98,7 +110,7 @@ private fun FolderGridLabels(folder: FolderItem, compact: Boolean, modifier: Mod
             textAlign = alignment,
             style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
-            maxLines = 1,
+            maxLines = maxLines,
             overflow = TextOverflow.Ellipsis
         )
         Text(

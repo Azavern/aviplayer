@@ -263,6 +263,18 @@ class PreferenceDataSource @Inject constructor(
         }
     }
 
+    private val backgroundKind = stringPreferencesKey(Constants.PREF_BACKGROUND_SOURCE_KIND)
+    private val backgroundUri = stringPreferencesKey(Constants.PREF_BACKGROUND_SOURCE_URI)
+    private val backgroundName = stringPreferencesKey(Constants.PREF_BACKGROUND_SOURCE_NAME)
+
+    suspend fun setBackgroundSource(source: com.azavern.aviplayer.data.model.BackgroundSource) {
+        dataStore.edit { prefs ->
+            prefs[backgroundKind] = source.kind.name
+            if (source.uri == null) prefs.remove(backgroundUri) else prefs[backgroundUri] = source.uri
+            if (source.name == null) prefs.remove(backgroundName) else prefs[backgroundName] = source.name
+        }
+    }
+
     fun getAudioConfig(): Flow<AudioConfig> = dataStore.data.map { prefs ->
         AudioConfig(
             splash = AudioLevel(
@@ -272,6 +284,11 @@ class PreferenceDataSource @Inject constructor(
             background = AudioLevel(
                 enabled = prefs[KEY_BACKGROUND_SOUND_ENABLED] ?: true,
                 percent = (prefs[KEY_BACKGROUND_SOUND_PERCENT] ?: AudioLevel.DEFAULT_PERCENT).coerceIn(0, 100)
+            ),
+            source = com.azavern.aviplayer.data.model.BackgroundSource(
+                com.azavern.aviplayer.data.model.BackgroundSourceKind.entries.firstOrNull { it.name == prefs[backgroundKind] }
+                    ?: com.azavern.aviplayer.data.model.BackgroundSourceKind.DEFAULT,
+                prefs[backgroundUri], prefs[backgroundName]
             )
         )
     }

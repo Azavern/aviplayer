@@ -38,7 +38,8 @@ class CustomizationViewModel @Inject constructor(
     private val folderRepository: FolderRepository,
     private val playbackRepository: PlaybackRepository,
     private val audio: AppAudioManager,
-    private val audioTracksRepository: AudioTrackRepository
+    private val audioTracksRepository: AudioTrackRepository,
+    private val backgroundSources: com.azavern.aviplayer.data.repository.BackgroundAudioRepository
 ) : ViewModel() {
 
     /**
@@ -207,6 +208,26 @@ class CustomizationViewModel @Inject constructor(
         _uiState.update { it.copy(audioTrackSettingsFailed = true) }
     }
 
+    private var backgroundSelectionJob: kotlinx.coroutines.Job? = null
+
+    fun selectBackgroundSource(kind: com.azavern.aviplayer.data.model.BackgroundSourceKind, uri: android.net.Uri? = null) {
+        if (_uiState.value.backgroundSourceBusy) return
+        backgroundSelectionJob = viewModelScope.launch {
+            _uiState.update { it.copy(backgroundSourceBusy = true, backgroundSourceFailure = null) }
+            try {
+                val failure = backgroundSources.select(kind, uri)
+                _uiState.update { it.copy(backgroundSourceFailure = failure) }
+                if (failure == null) audio.onBackgroundSourceSelected()
+            } finally { _uiState.update { it.copy(backgroundSourceBusy = false) } }
+        }
+    }
+
+    fun cancelBackgroundSelection() { backgroundSelectionJob?.cancel() }
+
+    fun onBackgroundPickerUnavailable() {
+        _uiState.update { it.copy(backgroundSourceFailure = com.azavern.aviplayer.data.model.BackgroundFailure.UNAVAILABLE) }
+    }
+
     fun onAudioEnabled(channel: AudioChannel, enabled: Boolean) {
         saveAudio { settingsRepository.setAudioEnabled(channel, enabled) }
     }
@@ -217,7 +238,10 @@ class CustomizationViewModel @Inject constructor(
 
     fun onPreviewSplash() = audio.previewSplash()
 
-    fun onRetryAudio() = audio.retryPlayback()
+    fun onRetryAudio() {
+        _uiState.update { it.copy(backgroundSourceFailure = null) }
+        audio.retryPlayback()
+    }
 
     private fun saveAudio(write: suspend () -> Unit) {
         viewModelScope.launch {

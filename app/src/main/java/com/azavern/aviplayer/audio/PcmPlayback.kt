@@ -35,7 +35,9 @@ internal data class AudioMix(
 internal class PcmPlayback(
     private val resources: Resources,
     private val attributes: AudioAttributes,
-    initialMix: AudioMix
+    initialMix: AudioMix,
+    private val openBackground: suspend () -> BackgroundPcm,
+    private val onBackgroundFailure: (Exception) -> Unit
 ) {
     @Volatile
     var mix = initialMix
@@ -78,7 +80,7 @@ internal class PcmPlayback(
                 }
                 track = output
             }
-            PcmMixer(resources).use { mixer ->
+            PcmMixer(resources, openBackground, onBackgroundFailure).use { mixer ->
                 val samples = ShortArray(BLOCK_FRAMES * CHANNELS)
                 var shouldStart = true
                 var preparingBackground = false
@@ -119,12 +121,17 @@ internal class PcmPlayback(
     }
 }
 
-private class PcmMixer(private val resources: Resources) : AutoCloseable {
+private class PcmMixer(
+    private val resources: Resources,
+    private val openBackground: suspend () -> BackgroundPcm,
+    private val onBackgroundFailure: (Exception) -> Unit
+) : AutoCloseable {
     private val splash by lazy {
         resampleSplash(resources.openRawResource(R.raw.splash).use { it.readBytes() })
     }
     private val backgroundLock = Any()
-    @Volatile private var background: LoopingPcm? = null
+    @Volatile private var background: BackgroundPcm? = null
+    private var backgroundFailed = false
     private var closed = false
     private val bedVolume = GainRamp()
     private var lastCueId: Long? = null
@@ -132,15 +139,24 @@ private class PcmMixer(private val resources: Resources) : AutoCloseable {
     private var cueEnd = 0
     private var cueRendered = 0
 
-    fun prepareBackground() {
-        val prepared = LoopingPcm.open(resources)
-        val attached = synchronized(backgroundLock) {
-            if (closed) false else {
-                background = prepared
-                true
+    suspend fun prepareBackground() {
+        try {
+            val prepared = openBackground()
+            val attached = synchronized(backgroundLock) {
+                if (closed || backgroundFailed) false else { background = prepared; true }
             }
+            if (!attached) prepared.close()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+        catch (error: Exception) { failBackground(error) }
+    }
+
+    private fun failBackground(error: Exception) {
+        val failed = synchronized(backgroundLock) {
+            if (backgroundFailed || closed) return
+            backgroundFailed = true
+            background.also { background = null }
         }
-        if (!attached) prepared.close()
+        try { failed?.close() } finally { onBackgroundFailure(error) }
     }
 
     fun render(request: AudioMix, output: ShortArray) {
@@ -153,8 +169,7 @@ private class PcmMixer(private val resources: Resources) : AutoCloseable {
             lastCueId = cue.id
         }
         if (request.finishSplash) cueEnd = minOf(cueEnd, cueFrame + FADE_FRAMES)
-        val source = background
-        bedVolume.setTarget(if (source == null) 0f else request.backgroundGain)
+        bedVolume.setTarget(if (background == null) 0f else request.backgroundGain)
 
         for (offset in output.indices step CHANNELS) {
             val hasSplash = cue != null && cueFrame < cueEnd
@@ -165,14 +180,23 @@ private class PcmMixer(private val resources: Resources) : AutoCloseable {
             val attack = (cueRendered.toFloat() / (OUTPUT_RATE / 45)).coerceAtMost(1f)
             val splashGain = (cue?.gain ?: 0f) * blend * attack
             val backgroundGain = bedVolume.next() * (1f - blend * attack)
-            val bed = source?.takeIf { backgroundGain > 0f }
+            val bed = background?.takeIf { backgroundGain > 0f }
+            var musicLeft = 0f
+            var musicRight = 0f
+            if (bed != null) {
+                try {
+                    musicLeft = bed.sample(0)
+                    musicRight = bed.sample(1)
+                    bed.advance()
+                } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                catch (error: Exception) { failBackground(error) }
+            }
             for (channel in 0 until CHANNELS) {
                 val foreground = if (hasSplash) splash[cueFrame * CHANNELS + channel] * splashGain else 0f
-                val music = (bed?.sample(channel) ?: 0f) * backgroundGain
+                val music = (if (channel == 0) musicLeft else musicRight) * backgroundGain
                 output[offset + channel] = (foreground + music).roundToInt()
                     .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
             }
-            bed?.advance()
             if (hasSplash) {
                 cueFrame++
                 cueRendered++

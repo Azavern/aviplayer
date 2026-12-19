@@ -45,6 +45,9 @@ object Constants {
     const val PREF_SPLASH_SOUND_ENABLED = "pref_splash_sound_enabled"
     const val PREF_SPLASH_SOUND_PERCENT = "pref_splash_sound_percent"
     const val PREF_BACKGROUND_SOUND_ENABLED = "pref_background_sound_enabled"
+    const val PREF_BACKGROUND_SOURCE_KIND = "pref_background_source_kind"
+    const val PREF_BACKGROUND_SOURCE_URI = "pref_background_source_uri"
+    const val PREF_BACKGROUND_SOURCE_NAME = "pref_background_source_name"
     const val PREF_BACKGROUND_SOUND_PERCENT = "pref_background_sound_percent"
     const val PREF_ORIENTATION_MODE = "pref_orientation_mode"
 

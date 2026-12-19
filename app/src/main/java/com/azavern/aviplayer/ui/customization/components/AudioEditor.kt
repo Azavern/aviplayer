@@ -9,6 +9,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.FlowRow
+import com.azavern.aviplayer.data.model.BackgroundSource
+import com.azavern.aviplayer.data.model.BackgroundSourceKind
+import com.azavern.aviplayer.data.model.BackgroundFailure
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -44,6 +49,12 @@ fun AudioEditor(
     saveFailed: Boolean,
     onEnabledChange: (AudioChannel, Boolean) -> Unit,
     onVolumeChange: (AudioChannel, Int) -> Unit,
+    sourceBusy: Boolean,
+    sourceFailure: BackgroundFailure?,
+    onChooseFile: () -> Unit,
+    onChooseFolder: () -> Unit,
+    onDefaultSource: () -> Unit,
+    onCancelSource: () -> Unit,
     onPreview: () -> Unit,
     onRetry: () -> Unit
 ) {
@@ -85,7 +96,11 @@ fun AudioEditor(
                     level = config.background,
                     onEnabledChange = { onEnabledChange(AudioChannel.BACKGROUND, it) },
                     onVolumeChange = { onVolumeChange(AudioChannel.BACKGROUND, it) }
-                )
+                ) {
+                    if (sourceFailure != null) AudioMessage(stringResource(R.string.audio_source_selection_failed))
+                    BackgroundSourceEditor(config.source, audio.currentTrack, sourceBusy, sourceFailure ?: audio.backgroundFailure,
+                        onChooseFile, onChooseFolder, onDefaultSource, onCancelSource, onRetry)
+                }
                 if (saveFailed) AudioMessage(stringResource(R.string.audio_save_failed))
                 if (audio.playbackFailed) {
                     AudioMessage(stringResource(R.string.audio_playback_failed))
@@ -131,6 +146,53 @@ private fun AudioLevelCard(
             )
             actions()
         }
+    }
+}
+
+@Composable
+private fun BackgroundSourceEditor(
+    source: BackgroundSource, currentTrack: String?, busy: Boolean, failure: BackgroundFailure?,
+    onFile: () -> Unit, onFolder: () -> Unit, onDefault: () -> Unit, onCancel: () -> Unit, onRetry: () -> Unit
+) {
+    Text(stringResource(R.string.audio_source_title), style = MaterialTheme.typography.titleSmall)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        BackgroundSourceKind.entries.forEach { kind ->
+            val label = when (kind) {
+                BackgroundSourceKind.DEFAULT -> R.string.audio_source_default
+                BackgroundSourceKind.FILE -> R.string.audio_source_file
+                BackgroundSourceKind.FOLDER -> R.string.audio_source_folder
+            }
+            FilterChip(selected = source.kind == kind, enabled = !busy,
+                onClick = { when (kind) {
+                    BackgroundSourceKind.DEFAULT -> onDefault()
+                    BackgroundSourceKind.FILE -> onFile()
+                    BackgroundSourceKind.FOLDER -> onFolder()
+                } }, label = { Text(stringResource(label)) })
+        }
+    }
+    Text(if (source.kind == BackgroundSourceKind.DEFAULT) stringResource(R.string.audio_source_bundled_name)
+        else source.name ?: stringResource(R.string.audio_source_unknown), style = MaterialTheme.typography.bodyMedium,
+        maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    if (currentTrack != null) Text(stringResource(R.string.audio_source_playing, currentTrack),
+        style = MaterialTheme.typography.bodySmall, maxLines = 2,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    Text(stringResource(R.string.audio_source_help), style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (busy) {
+        CircularProgressIndicator()
+        Text(stringResource(R.string.audio_source_checking))
+        TextButton(onClick = onCancel) { Text(stringResource(R.string.audio_source_cancel)) }
+    }
+    if (failure != null) AudioMessage(stringResource(when (failure) {
+        BackgroundFailure.PERMISSION -> R.string.audio_source_permission
+        BackgroundFailure.UNAVAILABLE -> R.string.audio_source_unavailable
+        BackgroundFailure.EMPTY -> R.string.audio_source_empty
+        BackgroundFailure.FORMAT -> R.string.audio_source_format
+        BackgroundFailure.DECODE -> R.string.audio_source_decode
+        BackgroundFailure.STORAGE -> R.string.audio_save_failed
+    }))
+    if (!busy && source.kind != BackgroundSourceKind.DEFAULT) {
+        TextButton(onClick = onRetry) { Text(stringResource(R.string.audio_source_refresh)) }
     }
 }
 

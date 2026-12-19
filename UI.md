@@ -334,9 +334,9 @@ Beberapa baris shimmer yang meniru item (thumbnail 16:9 + dua baris teks). Warna
 ## 5. Tab Folder & Daftar Video dalam Folder
 
 ### 5.1 Daftar folder
-Daftar bergulir dalam 1, 2, atau 4 kolom dengan jarak antarkartu 8dp. Ikon Tampilan folder di header membuka pilihan dan menandai mode aktif. Aplikasi menyimpan pilihan. Reset mengembalikan bawaan **4 kolom**.
+Daftar bergulir dalam 1, 2, 3, atau 4 kolom dengan jarak antarkartu 8dp. Ikon Tampilan folder di header membuka pilihan dan menandai mode aktif. Aplikasi menyimpan pilihan. Reset mengembalikan bawaan **4 kolom**.
 
-Setiap kartu menampilkan ikon folder berwarna aksen, nama dalam satu baris dengan elipsis, dan jumlah video. Pada mode 1 kolom, ikon berada di samping nama dan jumlah. Pada mode 2 dan 4 kolom, ikon berada di atas teks.
+Setiap kartu menampilkan ikon folder berwarna aksen, nama dalam satu baris dengan elipsis, dan jumlah video. Pada mode 1 kolom, ikon berada di samping nama dan jumlah. Pada mode 2, 3 dan 4 kolom, ikon berada di atas teks. Opsi 3 kolom memakai ikon dan padding yang mengikuti lebar sel, teks terpusat, dan nama hingga dua baris. Penambahan opsi tidak mengubah pilihan tersimpan atau bawaan 4 kolom.
 
 Ketuk kartu untuk membuka folder. Tekan lama untuk melihat nama lengkap, jumlah video, dan lokasi dalam dialog. Lokasi hanya tampil ketika informasi diminta. Folder bernama sama tetap memakai path masing-masing sebagai kunci daftar.
 
@@ -565,7 +565,10 @@ Kontrol yang dipakai di editor:
 ### 8.5 Tab Audio
 - Kartu Suara splash dan Musik latar memiliki sakelar serta slider volume aplikasi 0–100%. Bawaan masing-masing aktif pada 50%. Nilai tersimpan per kanal.
 - Slider Audio memakai pegangan lingkaran polos dan trek ramping. Tombol Tes suara splash memutar suara dengan pengaturan yang sedang aktif. Pada peluncuran biasa, suara mengikuti splash Canvas, termasuk alur lewati splash.
-- Musik latar masuk dengan crossfade, berlangsung di luar player, dan berhenti saat aplikasi masuk background, layar mati, atau fokus audio diambil. Musik bercampur kembali ke awalnya sebelum bagian hening di ujung trek untuk melanjutkan putaran.
+- Musik latar masuk dengan crossfade, berlangsung di luar player, dan berhenti saat aplikasi masuk background, layar mati, fokus audio diambil, atau sesi video hidup (termasuk pause, PiP dan audio latar). Splash WAV dan crossfade-nya tetap dipakai. Musik bawaan mempertahankan loop sebelum bagian hening di ujung trek.
+- **Sumber musik latar** menawarkan **Bawaan / File / Folder**, nama sumber dan lagu aktif, pilih/ganti, kembali ke Bawaan, serta segarkan/coba lagi. Pemilih Android hanya meminta akses baca persisten. MP3, AAC/M4A dan WAV diperiksa lewat extractor/decoder; mono/stereo dan sample rate dikonversi secara bertahap dengan buffer tetap, tanpa mendekode lagu penuh ke memori atau menyalinnya.
+- Folder hanya isi langsung, diurutkan nama tanpa membedakan kapital lalu nama asli/URI sebagai pemutus seri. Satu lagu diputar pada satu waktu, lagu tunggal loop sendiri, akhir folder kembali ke awal. Lagu rusak dilewati dan percobaan dibatasi satu putaran; semua gagal, folder kosong, file hilang atau izin dicabut memberi pesan serta aksi pemulihan. Pilihan baru yang gagal validasi tidak mengganti sumber aktif.
+- Posisi lagu lanjut selama proses aplikasi yang sama ketika output berhenti sementara; proses mati mulai dari awal. Ganti sumber memulai pilihan baru. Resume mengikuti posisi blok PCM yang sudah dirender sehingga dapat mendahului audio terdengar sebesar antrean output, bukan janji presisi frame. Crossfade antarlagu kustom ditunda. Dukungan codec/format nyata dan performa lagu panjang menunggu tes Redmi checkpoint 2.10.0. Grant yang dipakai subtitle dan backsound bersama tidak dicabut saat salah satu mengganti sumber.
 
 ### 8.6 Tab Umum
 - Bagian **Abaikan Intervensi** memuat satu toggle **Telepon**, bawaan aktif: aplikasi tidak menambah jeda panggilan pada perilaku 2.8.0 yang sudah dites.

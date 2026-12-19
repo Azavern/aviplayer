@@ -3,7 +3,6 @@ package com.azavern.aviplayer.data.source
 import android.database.SQLException
 import android.content.ContentResolver
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.provider.DocumentsContract
@@ -26,16 +25,6 @@ internal class SubtitleDocumentSource @Inject constructor(@ApplicationContext co
 
     fun hasReadPermission(uri: Uri): Boolean =
         resolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }
-
-    fun keepReadPermission(uri: Uri) {
-        resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-
-    fun releaseReadPermission(uri: Uri) {
-        if (hasReadPermission(uri)) {
-            resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-    }
 
     fun readPermissions(): Set<String> = resolver.persistedUriPermissions.asSequence()
         .filter { it.isReadPermission }.map { it.uri.toString() }.toSet()

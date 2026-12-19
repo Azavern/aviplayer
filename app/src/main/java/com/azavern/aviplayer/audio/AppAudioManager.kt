@@ -39,14 +39,17 @@ data class AppAudioState(
     val config: AudioConfig? = null,
     val readFailed: Boolean = false,
     val playbackFailed: Boolean = false,
-    val preview: SplashPreview = SplashPreview.IDLE
+    val preview: SplashPreview = SplashPreview.IDLE,
+    val backgroundFailure: com.azavern.aviplayer.data.model.BackgroundFailure? = null,
+    val currentTrack: String? = null
 )
 
 /** Owns audio focus and at most one PCM output. All scene and focus events run on main. */
 @Singleton
 class AppAudioManager @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val settings: SettingsRepository
+    private val settings: SettingsRepository,
+    private val backgroundSources: com.azavern.aviplayer.data.repository.BackgroundAudioRepository
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val outputOwner = Mutex()
@@ -75,6 +78,8 @@ class AppAudioManager @Inject constructor(
         if (active) clearCue()
         reconcile()
     }
+    private val backgroundResume = BackgroundResume()
+    private var outputRevision = 0L
     private var playback: PcmPlayback? = null
     private var outputJob: Job? = null
     private var settingsJob: Job? = null
@@ -99,6 +104,7 @@ class AppAudioManager @Inject constructor(
                 }
                 .collect { config ->
                     val previous = state.value.config
+                    if (previous?.source != config.source) stopOutput()
                     if (previous?.background?.enabled == false && config.background.enabled) {
                         routeInterrupted = false
                     }
@@ -106,7 +112,7 @@ class AppAudioManager @Inject constructor(
                         if (config.splash.gain > 0f) cue = cue?.copy(gain = config.splash.gain)
                         else clearCue()
                     }
-                    _state.update { it.copy(config = config, readFailed = false, playbackFailed = false) }
+                    _state.update { it.copy(config = config, readFailed = false, playbackFailed = false, backgroundFailure = null) }
                     maybeStartLaunchCue()
                     reconcile()
                 }
@@ -146,10 +152,18 @@ class AppAudioManager @Inject constructor(
         reconcile()
     }
 
+    fun onBackgroundSourceSelected() {
+        // Regranting an unchanged URI need not emit a new DataStore value.
+        _state.update { it.copy(backgroundFailure = null) }
+        stopOutput()
+        reconcile()
+    }
+
     fun retryPlayback() {
         routeInterrupted = false
         val readFailed = state.value.readFailed
-        _state.update { it.copy(readFailed = false, playbackFailed = false, preview = SplashPreview.IDLE) }
+        stopOutput()
+        _state.update { it.copy(readFailed = false, playbackFailed = false, backgroundFailure = null, preview = SplashPreview.IDLE) }
         if (readFailed) start() else reconcile()
     }
 
@@ -199,7 +213,7 @@ class AppAudioManager @Inject constructor(
         val config = state.value.config
         val eligible = !videoSessionActive && scene != AudioScene.SILENT && power.isInteractive && !keyguard.isKeyguardLocked &&
             !routeInterrupted && !state.value.playbackFailed
-        val background = if (eligible && (scene != AudioScene.SPLASH || cue != null)) {
+        val background = if (eligible && state.value.backgroundFailure == null && (scene != AudioScene.SPLASH || cue != null)) {
             config?.background?.gain ?: 0f
         } else 0f
         if (!eligible || (background == 0f && cue == null)) {
@@ -222,7 +236,26 @@ class AppAudioManager @Inject constructor(
             current.mix = request
             return
         }
-        val output = PcmPlayback(context.resources, attributes, request)
+        val revision = ++outputRevision
+        val source = config?.source ?: com.azavern.aviplayer.data.model.BackgroundSource()
+        val output = PcmPlayback(context.resources, attributes, request,
+            openBackground = {
+                backgroundSources.open(source, backgroundResume) { title ->
+                    scope.launch { if (outputRevision == revision) _state.update { it.copy(currentTrack = title) } }
+                }
+            },
+            onBackgroundFailure = { error ->
+                scope.launch {
+                    if (outputRevision == revision) {
+                        val failure = (error as? com.azavern.aviplayer.data.repository.BackgroundAudioException)?.failure
+                            ?: if (error is SecurityException) com.azavern.aviplayer.data.model.BackgroundFailure.PERMISSION
+                            else com.azavern.aviplayer.data.model.BackgroundFailure.DECODE
+                        _state.update { it.copy(backgroundFailure = failure, currentTrack = null) }
+                        reconcile()
+                    }
+                }
+            }
+        )
         playback = output
         outputJob = scope.launch {
             try {
@@ -231,7 +264,7 @@ class AppAudioManager @Inject constructor(
                 throw cancelled
             } catch (failure: Exception) {
                 if (playback !== output) return@launch
-                Log.w(TAG, "App audio could not play", failure)
+                Log.w(TAG, "App audio could not play: " + failure.javaClass.simpleName)
                 playback = null
                 outputJob = null
                 clearCue(SplashPreview.UNAVAILABLE)
@@ -288,6 +321,8 @@ class AppAudioManager @Inject constructor(
     }
 
     private fun stopOutput() {
+        outputRevision++
+        _state.update { it.copy(currentTrack = null) }
         playback?.silence()
         playback = null
         outputJob?.cancel()
