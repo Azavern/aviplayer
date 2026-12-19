@@ -35,6 +35,11 @@ import com.azavern.aviplayer.ui.customization.CustomizationViewModel
 fun CustomizationScreen(
     viewModel: CustomizationViewModel,
     onBackClick: () -> Unit,
+    phonePermissionGranted: Boolean,
+    phonePermissionDenied: Boolean,
+    onIgnorePhoneChanged: (Boolean) -> Unit,
+    onRequestPhonePermission: () -> Unit,
+    onOpenPhonePermissionSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -76,6 +81,7 @@ fun CustomizationScreen(
                 CustomizationTab.entries.forEach { tab ->
                     val selected = tab == uiState.activeTab
                     val label = when (tab) {
+                        CustomizationTab.GENERAL -> R.string.customization_tab_general
                         CustomizationTab.TITLE -> R.string.customization_tab_title
                         CustomizationTab.CONTROLS -> R.string.customization_tab_controls
                         CustomizationTab.THEME -> R.string.customization_tab_theme
@@ -101,6 +107,16 @@ fun CustomizationScreen(
                 CircularProgressIndicator()
             } else {
                 when (uiState.activeTab) {
+                    CustomizationTab.GENERAL -> GeneralSettingsPage(
+                        settings = uiState.generalSettings,
+                        failed = uiState.generalSettingsFailed,
+                        onIgnorePhoneChanged = onIgnorePhoneChanged,
+                        phonePermissionGranted = phonePermissionGranted,
+                        phonePermissionDenied = phonePermissionDenied,
+                        onRequestPermission = onRequestPhonePermission,
+                        onOpenPermissionSettings = onOpenPhonePermissionSettings,
+                        onRetry = viewModel::loadGeneralSettings
+                    )
                     CustomizationTab.TITLE -> TitleStyleEditor(
                         titleConfig = uiState.titleConfig,
                         videoName = uiState.titlePreviewName,

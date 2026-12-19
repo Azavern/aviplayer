@@ -64,7 +64,10 @@ class CustomizationViewModel @Inject constructor(
     private var writtenTheme: ThemeConfig? = null
     private var storedTheme = ThemeConfig.Default
 
+    private var generalSettingsJob: kotlinx.coroutines.Job? = null
+
     init {
+        loadGeneralSettings()
         viewModelScope.launch {
             audioTracksRepository.settings.catch { audioTrackSettingsFailure(it) }.collect { settings ->
                 _uiState.update { it.copy(audioTrackSettings = settings) }
@@ -137,6 +140,26 @@ class CustomizationViewModel @Inject constructor(
             folderRepository.getAllFolders().collect { folders ->
                 _uiState.update { it.copy(allFolders = folders) }
             }
+        }
+    }
+
+    fun loadGeneralSettings() {
+        generalSettingsJob?.cancel()
+        generalSettingsJob = viewModelScope.launch {
+            _uiState.update { it.copy(generalSettingsFailed = false) }
+            settingsRepository.getGeneralSettings().catch { error ->
+                if (error !is IOException) throw error
+                _uiState.update { it.copy(generalSettingsFailed = true) }
+            }.collect { settings -> _uiState.update { it.copy(generalSettings = settings) } }
+        }
+    }
+
+    fun setIgnorePhoneInterruption(ignore: Boolean) {
+        viewModelScope.launch {
+            try {
+                settingsRepository.setIgnorePhoneInterruption(ignore)
+                _uiState.update { it.copy(generalSettingsFailed = false) }
+            } catch (_: IOException) { _uiState.update { it.copy(generalSettingsFailed = true) } }
         }
     }
 

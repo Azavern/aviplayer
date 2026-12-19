@@ -136,6 +136,7 @@ fun PlayerScreen(
     onSetAbStart: () -> Unit, onSetAbEnd: () -> Unit, onToggleAb: () -> Unit, onClearAb: () -> Unit,
     pipSupported: Boolean, onEnterPip: () -> Unit, onAutoPipChanged: (Boolean) -> Unit,
     onEnterBackgroundAudio: () -> Unit, onAutoBackgroundChanged: (Boolean) -> Unit,
+    onMenuRightCollapsedChanged: (Boolean) -> Unit,
     onVideoBounds: (android.graphics.Rect) -> Unit,
     onPopupHostReady: ((() -> Unit)?) -> Unit,
     modifier: Modifier = Modifier
@@ -511,6 +512,9 @@ fun PlayerScreen(
                     onOpenAudioTracks = { popup.open(PlayerPopup.AUDIO_TRACKS) },
                     onOpenAbRepeat = { popup.open(PlayerPopup.AB_REPEAT) },
                     pipSupported = pipSupported,
+                    landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE,
+                    rightCollapsed = uiState.menuRightCollapsed,
+                    onRightCollapsedChanged = onMenuRightCollapsedChanged,
                     autoPip = uiState.autoPip,
                     onEnterPip = { popup.reset(); onEnterPip() },
                     onAutoPipChanged = onAutoPipChanged,

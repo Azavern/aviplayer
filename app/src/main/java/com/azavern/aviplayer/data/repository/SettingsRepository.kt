@@ -43,6 +43,11 @@ class SettingsRepository @Inject constructor(
     suspend fun setAudioPercent(channel: AudioChannel, percent: Int) =
         preferenceDataSource.setAudioPercent(channel, percent)
 
+    fun getGeneralSettings() = preferenceDataSource.getGeneralSettings()
+    suspend fun setIgnorePhoneInterruption(ignore: Boolean) = preferenceDataSource.setIgnorePhoneInterruption(ignore)
+    fun getPlayerMenuRightCollapsed() = preferenceDataSource.getPlayerMenuRightCollapsed()
+    suspend fun setPlayerMenuRightCollapsed(collapsed: Boolean) = preferenceDataSource.setPlayerMenuRightCollapsed(collapsed)
+
     fun getAutoBackgroundAudio(): Flow<Boolean> = preferenceDataSource.getAutoBackgroundAudio()
 
     suspend fun setAutoBackgroundAudio(enabled: Boolean) = preferenceDataSource.setAutoBackgroundAudio(enabled)

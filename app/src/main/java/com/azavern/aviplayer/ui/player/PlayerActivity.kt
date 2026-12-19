@@ -88,6 +88,12 @@ class PlayerActivity : ComponentActivity() {
                 LaunchedEffect(uiState.isPlaying, uiState.playerState, uiState.autoPip, uiState.videoAspectRatio, uiState.backgroundAudio) {
                     pip.update(ratio = uiState.videoAspectRatio, isPlaying = viewModel.pipPlayWhenReady, autoEnter = uiState.autoPip && uiState.isPlaying && !uiState.backgroundAudio)
                 }
+                LaunchedEffect(uiState.playerSettingsFailed) {
+                    if (uiState.playerSettingsFailed) {
+                        Toast.makeText(this@PlayerActivity, com.azavern.aviplayer.R.string.general_settings_failed, Toast.LENGTH_LONG).show()
+                        viewModel.onPlayerSettingsNoticeShown()
+                    }
+                }
                 LaunchedEffect(uiState.backgroundError) {
                     if (uiState.backgroundError) {
                         Toast.makeText(this@PlayerActivity, com.azavern.aviplayer.R.string.player_background_failed, Toast.LENGTH_LONG).show()
@@ -192,6 +198,7 @@ class PlayerActivity : ComponentActivity() {
                     onAutoPipChanged = viewModel::setAutoPip,
                     onEnterBackgroundAudio = ::enterBackgroundAudio,
                     onAutoBackgroundChanged = viewModel::setAutoBackgroundAudio,
+                    onMenuRightCollapsedChanged = viewModel::setMenuRightCollapsed,
                     onVideoBounds = { pip.update(bounds = it) },
                     onPopupHostReady = { dismissPlayerPopups = it }
                 )

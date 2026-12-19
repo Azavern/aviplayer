@@ -195,6 +195,21 @@ class PreferenceDataSource @Inject constructor(
     private val trackScope = stringPreferencesKey("audio_track_default_scope")
     private val globalLanguage = stringPreferencesKey("audio_track_global_language")
 
+    private val ignorePhoneInterruption = booleanPreferencesKey(Constants.PREF_IGNORE_PHONE_INTERRUPTION)
+    private val menuRightCollapsed = booleanPreferencesKey(Constants.PREF_PLAYER_MENU_RIGHT_COLLAPSED)
+
+    fun getGeneralSettings(): Flow<com.azavern.aviplayer.data.model.GeneralSettings> = dataStore.data.map {
+        com.azavern.aviplayer.data.model.GeneralSettings(it[ignorePhoneInterruption] ?: true)
+    }
+
+    suspend fun setIgnorePhoneInterruption(ignore: Boolean) { dataStore.edit { it[ignorePhoneInterruption] = ignore } }
+
+    fun getPlayerMenuRightCollapsed(): Flow<Boolean> = dataStore.data.map { it[menuRightCollapsed] ?: false }.catch { error ->
+        if (error is IOException) emit(false) else throw error
+    }
+
+    suspend fun setPlayerMenuRightCollapsed(collapsed: Boolean) { dataStore.edit { it[menuRightCollapsed] = collapsed } }
+
     private val autoBackgroundAudio = booleanPreferencesKey(Constants.PREF_AUTO_BACKGROUND_AUDIO)
 
     fun getAutoBackgroundAudio(): Flow<Boolean> = dataStore.data.map { it[autoBackgroundAudio] ?: false }.catch { error ->

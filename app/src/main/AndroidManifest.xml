@@ -3,6 +3,8 @@
 
     <!-- Storage — untuk scan video (Blueprint Bagian 6) -->
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <!-- Optional: call presence only, requested when call interruption is enabled. -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <!-- Layanan media dan CPU hanya selama audio latar benar-benar bermain. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

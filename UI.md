@@ -13,7 +13,7 @@
 5. Tab Folder & Daftar Video dalam Folder
 6. Tab Daftar Putar & Detail Playlist
 7. Layar Player
-8. Layar Kustomisasi (5 Editor)
+8. Layar Kustomisasi (7 Halaman)
 9. Tabel Nilai Konkret Proyek
 10. Keadaan Visual per Layar
 11. Catatan & Pertanyaan Terbuka
@@ -452,7 +452,7 @@ Mengikuti PRD (FR-CST-02) dan nilai bawaan model konfigurasi:
 - Logika matriks orientasi ada di Blueprint-Workflow.md (§A7).
 
 ### 7.4a Panel titik tiga
-Menu **Pengaturan pemutaran** tetap menempel pada titik tiga kanan atas. Panel berisi **Volume**, **Kecerahan**, lalu empat **Mode pemutaran** dengan urutan Ulang Semua, Ulang Satu Video, Acak Semua, dan Sekali Putar, Lalu Tutup. Mode aktif ditandai garis tepi dan status pilihan untuk pembaca layar. Panel bisa digulir jika ruang vertikal terbatas.
+Menu **Pengaturan pemutaran** mengikuti mockup Veo 2.9.0: slider Volume dan Kecerahan dengan persen di kanan, lalu Mode pemutaran dengan nama mode aktif dan empat ikon berurutan Ulang Semua, Ulang Satu Video, Acak Semua, Sekali Putar/Lalu Tutup. Mode aktif memakai isian aksen, garis tepi, serta status pilihan untuk pembaca layar. Setelahnya: Lanjutkan sebagai audio dan toggle otomatisnya, PiP dan toggle otomatisnya, Trek Audio, Subtitle, Ulangi A–B. Aksi memakai ikon, pintu submenu memakai chevron. Seluruh warna mengikuti tema aktif. Portrait satu kolom; landscape dua kolom (slider/mode di kiri, aksi di kanan) dengan chevron tepi untuk collapse/expand kanan. Keadaan kanan disimpan; saat collapse, kiri memakai ruang yang tersedia. Portrait tetap menampilkan semua aksi tanpa menghapus pilihan landscape. Panel dapat digulir pada ruang pendek/font besar; stack, Back, ketukan luar, dan LOCK tetap memakai host popup yang sama.
 
 Baris **Trek Audio** membuka dialog terpisah. Dialog menampilkan trek aktif, bahasa, codec, kanal, dan alasan trek yang tidak bisa dipilih. Video tanpa audio dan video dengan satu trek punya keterangan masing-masing. Cakupan **File ini**, **Folder ini**, atau **Global** menentukan tempat pilihan disimpan. Secara otomatis, player mencoba preferensi video, folder asal, bahasa global, lalu trek bawaan file. Auto melewati lapisan yang lebih umum. Untuk trek tanpa kode bahasa, pilihan hanya bisa disimpan ke File ini. Layar Kustomisasi → **Trek Audio** mengatur toggle, cakupan bawaan, bahasa global, serta penghapusan preferensi folder atau video. Dialog tidak dapat dibuka saat LOCK aktif.
 
@@ -521,9 +521,9 @@ Pesan singkat (snackbar) setelah berhasil: "**Frame berhasil disimpan ke Galeri*
 
 ---
 
-## 8. Layar Kustomisasi (5 Editor)
+## 8. Layar Kustomisasi (7 Halaman)
 
-Kerangka: **baris tab bergulir** dengan **Judul · Tombol · Tema · Whitelist · Audio**. Layar tampil portrait (⚠PT-22). Setiap perubahan **langsung tersimpan dan langsung terlihat** di pratinjau. Permukaan memakai Soft UI (Terang) / tonal (Gelap, AMOLED): panel = Surface radius XL 24dp, input dan trek = inset, tombol = SM + efek tekan.
+Kerangka: **baris tab bergulir** dengan **Judul · Tombol · Tema · Whitelist · Audio · Trek Audio · Umum**. Layar tampil portrait (⚠PT-22). Setiap perubahan **langsung tersimpan dan langsung terlihat** di pratinjau. Permukaan memakai Soft UI (Terang) / tonal (Gelap, AMOLED): panel = Surface radius XL 24dp, input dan trek = inset, tombol = SM + efek tekan.
 
 Kontrol yang dipakai di editor:
 
@@ -566,6 +566,12 @@ Kontrol yang dipakai di editor:
 - Kartu Suara splash dan Musik latar memiliki sakelar serta slider volume aplikasi 0–100%. Bawaan masing-masing aktif pada 50%. Nilai tersimpan per kanal.
 - Slider Audio memakai pegangan lingkaran polos dan trek ramping. Tombol Tes suara splash memutar suara dengan pengaturan yang sedang aktif. Pada peluncuran biasa, suara mengikuti splash Canvas, termasuk alur lewati splash.
 - Musik latar masuk dengan crossfade, berlangsung di luar player, dan berhenti saat aplikasi masuk background, layar mati, atau fokus audio diambil. Musik bercampur kembali ke awalnya sebelum bagian hening di ujung trek untuk melanjutkan putaran.
+
+### 8.6 Tab Umum
+- Bagian **Abaikan Intervensi** memuat satu toggle **Telepon**, bawaan aktif: aplikasi tidak menambah jeda panggilan pada perilaku 2.8.0 yang sudah dites.
+- Saat dimatikan, panggilan masuk/berlangsung yang dilaporkan Telecom atau mode audio Android menjeda video yang berniat bermain, lalu melanjutkan sesudah panggilan selesai. Pause manual/Stop membatalkan lanjut otomatis; video yang sudah pause tetap pause. Musik aplikasi lain dan headset tetap memakai penanganan audio focus sebelumnya.
+- OFF meminta izin status telepon, tanpa membaca nomor atau riwayat. Penolakan mempertahankan nilai sebelumnya dan menyediakan aksi izin/pengaturan; pencabutan izin ditangani tanpa crash dengan penjelasan keterbatasan deteksi. Tidak ada akses notifikasi atau izin jaringan. WhatsApp yang tidak melapor lewat Telecom/mode audio tidak dapat diidentifikasi secara andal; jalur aktual MIUI harus dites pada checkpoint.
+
 
 ---
 

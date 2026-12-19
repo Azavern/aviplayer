@@ -11,10 +11,12 @@ import com.azavern.aviplayer.data.model.ThemeConfig
 import com.azavern.aviplayer.data.model.TitleConfig
 
 /** Tab yang tersedia di layar Kustomisasi (Milestone 7 + 8 + 9). */
-enum class CustomizationTab { TITLE, CONTROLS, THEME, WHITELIST, AUDIO, AUDIO_TRACKS }
+enum class CustomizationTab { TITLE, CONTROLS, THEME, WHITELIST, AUDIO, AUDIO_TRACKS, GENERAL }
 
 /** State layar Kustomisasi (Blueprint Bagian 7). */
 data class CustomizationUiState(
+    val generalSettings: com.azavern.aviplayer.data.model.GeneralSettings? = null,
+    val generalSettingsFailed: Boolean = false,
     val titleConfig: TitleConfig = TitleConfig.Default,
     val titlePreviewName: String? = null,
     val titleSaveFailed: Boolean = false,

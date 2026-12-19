@@ -44,6 +44,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -69,7 +70,8 @@ class PlaybackSession @Inject constructor(
     private val audioTracksRepository: AudioTrackRepository,
     private val subtitleRepository: SubtitleRepository,
     @ApplicationContext private val context: Context,
-    private val appAudio: AppAudioManager
+    private val appAudio: AppAudioManager,
+    private val callMonitor: CallInterruptionMonitor
 ) {
     private val sessionScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -79,8 +81,32 @@ class PlaybackSession @Inject constructor(
     var backgroundGeneration: Long = 0L
         private set
     private var uiConfigJob: Job? = null
+    private val callPolicy = CallInterruptionPolicy()
+    private var resumeAfterWindowStop: Boolean? = null
+    private var callManualPlayIntent: Boolean? = null
 
     init {
+        sessionScope.launch {
+            settingsRepository.getGeneralSettings().retryWhen { error, attempt ->
+                if (error is IOException) {
+                    // Preserve the last applied policy during a temporary read failure.
+                    if (attempt == 0L) _uiState.update { it.copy(playerSettingsFailed = true) }
+                    delay(1_000)
+                    true
+                } else false
+            }.collect { settings ->
+                applyCallCommand(callPolicy.setIgnore(settings.ignorePhoneInterruption, pipPlayWhenReady))
+                if (settings.ignorePhoneInterruption) {
+                    callMonitor.stop()
+                    callPolicy.reset()
+                } else if (hasLiveSession || resumeAfterWindowStop != null) startCallMonitor()
+            }
+        }
+        sessionScope.launch {
+            settingsRepository.getPlayerMenuRightCollapsed().collect { collapsed ->
+                _uiState.update { it.copy(menuRightCollapsed = collapsed) }
+            }
+        }
         sessionScope.launch {
             settingsRepository.getAutoBackgroundAudio().collect { enabled ->
                 _uiState.update { it.copy(autoBackgroundAudio = enabled) }
@@ -150,6 +176,10 @@ class PlaybackSession @Inject constructor(
         loadPlayerUiConfig()
         if (hasLiveSession && initializedPath == path) return
         if (!hasLiveSession) {
+            callMonitor.stop()
+            callPolicy.reset()
+            resumeAfterWindowStop = null
+            callManualPlayIntent = null
             val previous = _uiState.value
             _uiState.value = PlayerUiState(
                 audioItemId = previous.audioItemId,
@@ -157,7 +187,8 @@ class PlaybackSession @Inject constructor(
                 themeConfig = previous.themeConfig,
                 subtitleOutline = previous.subtitleOutline,
                 autoPip = previous.autoPip,
-                autoBackgroundAudio = previous.autoBackgroundAudio
+                autoBackgroundAudio = previous.autoBackgroundAudio,
+                menuRightCollapsed = previous.menuRightCollapsed
             )
         }
         // Bangun antrean dari konteks asal (daftar Beranda / isi folder /
@@ -211,6 +242,7 @@ class PlaybackSession @Inject constructor(
             )
         }
         startSubtitleItem()
+        startCallMonitor()
         playerManager.setEventListener(PlayerEventListener { event -> onPlayerEvent(event) })
         prepareJob = sessionScope.launch {
             // Titik resume disaring terhadap durasi video ini: baris
@@ -240,11 +272,13 @@ class PlaybackSession @Inject constructor(
             appAudio.setVideoSessionActive(true)
             _uiState.update { it.copy(sessionActive = true) }
         }
+        startCallMonitor()
         if (subtitleNeedsRecheck && subtitlePickerItem == null && !_uiState.value.subtitle.loading) restoreSubtitle()
         val state = _uiState.value
         if (playerManager.isReleased && state.videoPath.isNotBlank() && prepareJob?.isActive != true) {
-            val playWhenReady = playAfterSubtitlePicker ?: true
+            val playWhenReady = playAfterSubtitlePicker ?: resumeAfterWindowStop ?: true
             playAfterSubtitlePicker = null
+            resumeAfterWindowStop = null
             playerManager.setEventListener(PlayerEventListener { event -> onPlayerEvent(event) })
             prepareJob = sessionScope.launch {
                 val position = if (needsResumeLookup) {
@@ -287,7 +321,9 @@ class PlaybackSession @Inject constructor(
                 audioPreferencesFailed = rules == null
             )
         }
-        playerManager.prepare(path, position, itemId, rules ?: AudioTrackRules(), playWhenReady)
+        playerManager.prepare(path, position, itemId, rules ?: AudioTrackRules(), callPolicy.beforePrepare(callManualPlayIntent ?: playWhenReady))
+        if (!callPolicy.active) callManualPlayIntent = null
+        _uiState.update { it.copy(callPaused = callPolicy.resumePending) }
         refreshSubtitleFrame()
     }
 
@@ -478,6 +514,44 @@ class PlaybackSession @Inject constructor(
     val hasLiveSession: Boolean get() = _uiState.value.sessionActive
     val subtitlePickerActive: Boolean get() = subtitlePickerItem != null
 
+    fun setMenuRightCollapsed(collapsed: Boolean) {
+        if (_uiState.value.isLocked) return
+        sessionScope.launch {
+            try { settingsRepository.setPlayerMenuRightCollapsed(collapsed) }
+            catch (_: IOException) { _uiState.update { it.copy(playerSettingsFailed = true) } }
+        }
+    }
+
+    fun onPlayerSettingsNoticeShown() { _uiState.update { it.copy(playerSettingsFailed = false) } }
+
+    private fun startCallMonitor() {
+        if (callPolicy.ignore) return
+        callMonitor.start(onCall = { active ->
+            applyCallCommand(callPolicy.onCall(active, pipPlayWhenReady || resumeAfterWindowStop == true))
+            if (!active && prepareJob?.isActive != true && playerManager.currentPlayer != null) callManualPlayIntent = null
+            if (!active && !hasLiveSession) callMonitor.stop()
+        }, onNoisy = { cancelCallResume() })
+    }
+
+    private fun applyCallCommand(command: CallInterruptionPolicy.Command) {
+        _uiState.update { it.copy(callPaused = callPolicy.resumePending) }
+        when (command) {
+            CallInterruptionPolicy.Command.PAUSE -> playerManager.pause()
+            CallInterruptionPolicy.Command.RESUME -> {
+                if (hasLiveSession && playerManager.currentPlayer != null) playerManager.play()
+                else if (resumeAfterWindowStop != null) resumeAfterWindowStop = true
+            }
+            CallInterruptionPolicy.Command.NONE -> Unit
+        }
+    }
+
+    private fun cancelCallResume(playing: Boolean = false) {
+        if (callPolicy.active || callManualPlayIntent != null || resumeAfterWindowStop != null) callManualPlayIntent = playing
+        if (callPolicy.active || resumeAfterWindowStop != null) resumeAfterWindowStop = false
+        callPolicy.onManualTransport()
+        _uiState.update { it.copy(callPaused = false) }
+    }
+
     fun setAutoBackgroundAudio(enabled: Boolean) {
         if (_uiState.value.isLocked) return
         sessionScope.launch {
@@ -562,7 +636,7 @@ class PlaybackSession @Inject constructor(
     fun onWindowStopped() {
         val state = _uiState.value
         if (BackgroundPlaybackPolicy.retainAfterStop(state.backgroundServiceHeld, state.backgroundAudio,
-                state.autoBackgroundAudio, playerManager.intendsToPlay())) {
+                state.autoBackgroundAudio, pipPlayWhenReady)) {
             _uiState.update { it.copy(isInPip = false) }
             subtitleNeedsRecheck = true
             setBackgroundAudio(true)
@@ -574,9 +648,13 @@ class PlaybackSession @Inject constructor(
     fun onBackgroundNoticeShown() { _uiState.update { it.copy(backgroundError = false) } }
 
     fun stopSession() {
-        if (!hasLiveSession && playerManager.isReleased) return
+        callPolicy.onManualTransport()
         onStop()
-        _uiState.update { it.copy(closePlayerRequested = true) }
+        callMonitor.stop()
+        callPolicy.reset()
+        resumeAfterWindowStop = null
+        callManualPlayIntent = null
+        _uiState.update { it.copy(closePlayerRequested = true, callPaused = false) }
     }
 
     fun setAutoPip(enabled: Boolean) {
@@ -595,10 +673,10 @@ class PlaybackSession @Inject constructor(
     }
 
     fun togglePipPlayback() {
-        if (playerManager.intendsToPlay()) pause() else play()
+        if (pipPlayWhenReady) pause() else play()
     }
 
-    val pipPlayWhenReady: Boolean get() = playerManager.intendsToPlay()
+    val pipPlayWhenReady: Boolean get() = playerManager.intendsToPlay() || callPolicy.resumePending
 
     fun setAbStart() {
         if (_uiState.value.isLocked) return
@@ -624,10 +702,14 @@ class PlaybackSession @Inject constructor(
 
     fun resumeAfterPopup(itemId: Long) {
         val state = _uiState.value
-        if (state.audioItemId == itemId && !state.isLocked) playerManager.playIfPaused()
+        if (state.audioItemId == itemId && !state.isLocked) {
+            cancelCallResume(playing = true)
+            playerManager.playIfPaused()
+        }
     }
 
     fun play() {
+        cancelCallResume(playing = true)
         if (_uiState.value.playerState == PlayerState.Ended) {
             playerManager.seekTo(0L)
         }
@@ -635,6 +717,7 @@ class PlaybackSession @Inject constructor(
     }
 
     fun pause() {
+        cancelCallResume()
         playerManager.pause()
     }
 
@@ -690,6 +773,7 @@ class PlaybackSession @Inject constructor(
             saveResume(leaving, leavingPosition, normalizedDuration())
         }
         queueIndex = index
+        callManualPlayIntent = null
         initializedPath = item.path
         prepareJob?.cancel()
         val itemId = leaving.audioItemId + 1
@@ -989,6 +1073,8 @@ class PlaybackSession @Inject constructor(
      */
     fun onStop() {
         if (!hasLiveSession && playerManager.isReleased && prepareJob?.isActive != true) return
+        if (callPolicy.active) resumeAfterWindowStop = callManualPlayIntent ?: (pipPlayWhenReady || prepareJob?.isActive == true)
+        else callMonitor.stop()
         backgroundGeneration++
         _uiState.update { it.copy(backgroundServiceHeld = false, backgroundAudio = false, sessionActive = false) }
         context.stopService(Intent(context, BackgroundPlaybackService::class.java))

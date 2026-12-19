@@ -47,7 +47,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.azavern.aviplayer.R
 
-private val SettingsPanelWidth = 272.dp
+private val SettingsPortraitWidth = 368.dp
+private val SettingsLandscapeWidth = 640.dp
 private val AudioPanelMaxWidth = 420.dp
 
 @Composable
@@ -93,15 +94,16 @@ internal fun PlayerPopupHost(
                 )
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     if (!settings) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.32f)))
+                    val panelWidth = minOf(if (maxWidth > maxHeight) SettingsLandscapeWidth else SettingsPortraitWidth, (maxWidth - 24.dp).coerceAtLeast(0.dp))
                     val placement = if (settings) {
                         val anchor = settingsAnchor - hostOrigin
                         val density = LocalDensity.current
-                        val top = with(density) { anchor.y.toDp() }
+                        val top = if (maxWidth > maxHeight) 12.dp else with(density) { anchor.y.toDp() }
                         val fromRight = maxWidth - with(density) { anchor.x.toDp() }
                         Modifier.align(AbsoluteAlignment.TopRight)
-                            .padding(top = top.coerceIn(0.dp, (maxHeight - 112.dp).coerceAtLeast(0.dp)), bottom = 8.dp)
-                            .absolutePadding(right = fromRight.coerceIn(10.dp, (maxWidth - SettingsPanelWidth).coerceAtLeast(10.dp)))
-                            .width(SettingsPanelWidth)
+                            .padding(top = top.coerceIn(0.dp, (maxHeight - 280.dp).coerceAtLeast(0.dp)), bottom = 8.dp)
+                            .absolutePadding(right = fromRight.coerceIn(12.dp, (maxWidth - panelWidth - 12.dp).coerceAtLeast(12.dp)))
+                            .width(panelWidth)
                     } else {
                         Modifier.align(Alignment.Center).padding(horizontal = 24.dp, vertical = 8.dp)
                             .widthIn(max = AudioPanelMaxWidth).fillMaxWidth()
