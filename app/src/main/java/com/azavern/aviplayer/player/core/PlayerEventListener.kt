@@ -16,7 +16,7 @@ sealed class PlayerEvent {
     data class AudioTracksChanged(val itemId: Long, val tracks: List<AudioTrackOption>) : PlayerEvent()
     data class AudioTrackRestored(val itemId: Long) : PlayerEvent()
     data class VideoSizeChanged(val videoSize: VideoSize) : PlayerEvent()
-    data class PositionDiscontinuity(val reason: Int) : PlayerEvent()
+    data class PositionDiscontinuity(val reason: Int, val oldMediaId: String? = null, val newMediaId: String? = null) : PlayerEvent()
 }
 
 /**
@@ -42,11 +42,12 @@ class PlayerEventListener(
         onEvent(PlayerEvent.VideoSizeChanged(videoSize))
     }
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun onPositionDiscontinuity(
         oldPosition: Player.PositionInfo,
         newPosition: Player.PositionInfo,
         reason: Int
     ) {
-        onEvent(PlayerEvent.PositionDiscontinuity(reason))
+        onEvent(PlayerEvent.PositionDiscontinuity(reason, oldPosition.mediaItem?.mediaId, newPosition.mediaItem?.mediaId))
     }
 }

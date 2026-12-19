@@ -1,5 +1,6 @@
 package com.azavern.aviplayer.data.source
 
+import kotlinx.coroutines.channels.awaitClose
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.RecoverableSecurityException
@@ -37,6 +38,19 @@ import javax.inject.Inject
 class FileScannerDataSource @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
+
+    fun observeChanges(): kotlinx.coroutines.flow.Flow<Unit> = kotlinx.coroutines.flow.callbackFlow {
+        val observer = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) { trySend(Unit) }
+        }
+        context.contentResolver.registerContentObserver(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true, observer)
+        awaitClose { context.contentResolver.unregisterContentObserver(observer) }
+    }
+
+    fun scanTodayVideos(): List<VideoItem> {
+        if (!hasReadPermission()) throw SecurityException("Media permission unavailable")
+        return queryVideos(null, null, requireProvider = true)
+    }
 
     /** Semua video di perangkat, terbaru lebih dulu (DATE_ADDED DESC). */
     fun scanAllVideos(): List<VideoItem> {
@@ -165,7 +179,7 @@ class FileScannerDataSource @Inject constructor(
             .sortedBy { it.name.lowercase() }
     }
 
-    private fun hasReadPermission(): Boolean {
+    fun hasReadPermission(): Boolean {
         val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             Manifest.permission.READ_MEDIA_VIDEO
         } else {
@@ -175,7 +189,7 @@ class FileScannerDataSource @Inject constructor(
             PackageManager.PERMISSION_GRANTED
     }
 
-    private fun queryVideos(selection: String?, selectionArgs: Array<String>?): List<VideoItem> {
+    private fun queryVideos(selection: String?, selectionArgs: Array<String>?, requireProvider: Boolean = false): List<VideoItem> {
         val projection = arrayOf(
             MediaStore.Video.Media._ID,
             MediaStore.Video.Media.DISPLAY_NAME,
@@ -196,6 +210,7 @@ class FileScannerDataSource @Inject constructor(
             selectionArgs,
             "${MediaStore.Video.Media.DATE_ADDED} DESC"
         )
+        if (cursor == null && requireProvider) throw java.io.IOException("Media provider unavailable")
         cursor?.use { c ->
             val nameIdx = c.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
             val dataIdx = c.getColumnIndexOrThrow(MediaStore.Video.Media.DATA)
@@ -214,6 +229,7 @@ class FileScannerDataSource @Inject constructor(
                 val folderPath = File(path).parent ?: ""
                 results += VideoItem(
                     id = FileUtils.generateVideoId(path),
+                    mediaStoreId = c.getLong(c.getColumnIndexOrThrow(MediaStore.Video.Media._ID)),
                     name = fileName.substringBeforeLast('.', fileName),
                     fileName = fileName,
                     path = path,

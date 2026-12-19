@@ -65,6 +65,9 @@ class HomeViewModel @Inject constructor(
     private var storedPlaylistEntries = emptyList<PlaylistEntry>()
 
     init {
+        viewModelScope.launch { settingsRepository.getTodayAutoRemove().collect { enabled ->
+            _uiState.update { it.copy(todayAutoRemove = enabled) }
+        } }
         viewModelScope.launch {
             playbackSession.uiState.collect { active ->
                 if (active.sessionActive) _uiState.update { state ->
@@ -102,6 +105,7 @@ class HomeViewModel @Inject constructor(
     fun onPermissionResult(granted: Boolean) {
         _uiState.update { it.copy(hasPermission = granted) }
         if (granted) {
+            refreshTodayLibrary()
             if (_uiState.value.playlistPicker != null) loadPickerVideos()
             loadVideos()
             loadFolders()
@@ -317,6 +321,7 @@ class HomeViewModel @Inject constructor(
     fun refresh() {
         val state = _uiState.value
         if (!state.hasPermission || state.isRefreshing) return
+        refreshTodayLibrary()
         when (state.activeTab) {
             HomeTab.VIDEO -> loadVideos(showLoading = false, forceRefresh = true)
             HomeTab.FOLDER -> {
@@ -375,6 +380,55 @@ class HomeViewModel @Inject constructor(
                     queueDurations = displayed.map { item -> item.durationMs }
                 )
             )
+        }
+    }
+
+    private fun refreshTodayLibrary() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(todayLoading = true, todayError = false) }
+            val result = libraryOperationOrNull { playlistRepository.refreshToday() }
+            _uiState.update { it.copy(todayLoading = false, todayError = result == null) }
+        }
+    }
+
+    fun restoreToday() = writePlaylist {
+        playlistRepository.refreshToday(restore = true)
+        true
+    }
+
+    fun setTodayAutoRemove(enabled: Boolean) = writePlaylist {
+        settingsRepository.setTodayAutoRemove(enabled)
+        true
+    }
+
+    fun openTodayCopy() {
+        if (_uiState.value.todayLoading || _uiState.value.playlistWriteBusy) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(todayLoading = true, todayError = false) }
+            val day = playlistRepository.todayDay()
+            val videos = libraryOperationOrNull { playlistRepository.refreshToday() }
+            _uiState.update { it.copy(todayLoading = false, todayError = videos == null,
+                todayCopyDay = day.takeIf { videos != null && day == playlistRepository.todayDay() },
+                todayCopyVideos = videos.orEmpty(), todayCopySelection = emptyList(), todayCopyMode = 0) }
+        }
+    }
+
+    fun closeTodayCopy() {
+        if (!_uiState.value.playlistWriteBusy) _uiState.update { it.copy(todayCopyDay = null, todayCopySelection = emptyList()) }
+    }
+
+    fun selectTodayCopyMode(mode: Int) { if (!_uiState.value.playlistWriteBusy) _uiState.update { it.copy(todayCopyMode = mode) } }
+    fun selectTodayCopyVideo(path: String) {
+        if (!_uiState.value.playlistWriteBusy) _uiState.update {
+            it.copy(todayCopySelection = if (path in it.todayCopySelection) it.todayCopySelection - path else it.todayCopySelection + path)
+        }
+    }
+
+    fun saveTodayCopy() {
+        val state = _uiState.value
+        val day = state.todayCopyDay ?: return
+        writePlaylist(onSaved = { _uiState.update { it.copy(todayCopyDay = null, todayCopySelection = emptyList()) } }) {
+            playlistRepository.saveToday(day, state.todayCopyMode, state.todayCopySelection)
         }
     }
 
@@ -460,6 +514,7 @@ class HomeViewModel @Inject constructor(
     }
 
     fun openPlaylistPicker() {
+        if (_uiState.value.playlists.any { it.id == _uiState.value.openPlaylistId && it.isToday }) return
         val state = _uiState.value
         val playlist = state.playlists.firstOrNull { it.id == state.openPlaylistId } ?: return
         if (!state.hasPermission || state.playlistPicker != null || state.playlistEntriesLoading ||
@@ -633,6 +688,7 @@ class HomeViewModel @Inject constructor(
 
     /** Geser entri saat drag reorder (state berubah seketika; simpan saat drag selesai). */
     fun movePlaylistEntry(fromIndex: Int, toIndex: Int) {
+        if (_uiState.value.playlists.any { it.id == _uiState.value.openPlaylistId && it.isToday }) return
         val current = _uiState.value.playlistEntries
         if (fromIndex !in current.indices || toIndex !in current.indices) return
         val reordered = current.toMutableList().apply {
@@ -890,6 +946,7 @@ class HomeViewModel @Inject constructor(
         val pending = pendingMediaConsent ?: return
         pendingMediaConsent = null
         if (granted) {
+            refreshTodayLibrary()
             pending.retry()
         } else {
             viewModelScope.launch { libraryResults.send(pending.deniedMessage) }

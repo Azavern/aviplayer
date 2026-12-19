@@ -40,6 +40,10 @@ class PreferenceDataSource @Inject constructor(
     val dataStore: DataStore<Preferences>
 ) {
 
+    private val todayAutoRemove = booleanPreferencesKey("today_auto_remove")
+    fun getTodayAutoRemove(): Flow<Boolean> = dataStore.data.map { it[todayAutoRemove] ?: true }
+    suspend fun setTodayAutoRemove(enabled: Boolean) { dataStore.edit { it[todayAutoRemove] = enabled } }
+
     // ---- Tema (Milestone 4) ----
 
     fun getThemeConfig(): Flow<ThemeConfig> = dataStore.data.map { prefs ->

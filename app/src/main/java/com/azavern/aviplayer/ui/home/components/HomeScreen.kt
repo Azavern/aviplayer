@@ -90,6 +90,7 @@ fun HomeScreen(
     onNavigateToCustomization: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    TodayCopyDialog(uiState, viewModel::selectTodayCopyMode, viewModel::selectTodayCopyVideo, viewModel::saveTodayCopy, viewModel::closeTodayCopy)
     androidx.compose.runtime.CompositionLocalProvider(
         LocalPlaylistWriteStatus provides PlaylistWriteStatus(uiState.playlistWriteBusy, uiState.playlistWriteRevision)
     ) {
@@ -383,6 +384,7 @@ fun HomeScreen(
                             Modifier.detailExitBackdrop(playlistExit, background)
                         } else Modifier
                         PlaylistScreen(
+                            todayContent = { TodayControls(uiState, viewModel::restoreToday, viewModel::openTodayCopy, viewModel::setTodayAutoRemove) },
                             playlists = uiState.playlists,
                             onPlaylistClick = { if (pageActive) viewModel.onPlaylistClicked(it) },
                             onCreatePlaylist = viewModel::createPlaylist,
@@ -398,6 +400,7 @@ fun HomeScreen(
                         )
                         if (openPlaylist != null) {
                             PlaylistDetailScreen(
+                                todayContent = { TodayControls(uiState, viewModel::restoreToday, viewModel::openTodayCopy, viewModel::setTodayAutoRemove) },
                                 playlist = openPlaylist,
                                 entries = uiState.playlistEntries,
                                 onBack = closePlaylist,

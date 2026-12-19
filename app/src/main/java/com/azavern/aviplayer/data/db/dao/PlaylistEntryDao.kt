@@ -10,6 +10,15 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface PlaylistEntryDao {
 
+    @Query("SELECT * FROM playlist_entries WHERE id = :id")
+    suspend fun find(id: Long): PlaylistEntryEntity?
+
+    @Query("DELETE FROM playlist_entries WHERE playlistId = :id")
+    suspend fun clear(id: Long)
+
+    @Query("UPDATE playlist_entries SET videoPath = :path, videoTitle = :title, durationMs = :duration, orderIndex = :orderIndex WHERE id = :id")
+    suspend fun updateToday(id: Long, path: String, title: String, duration: Long, orderIndex: Int)
+
     @Insert
     suspend fun insert(entries: List<PlaylistEntryEntity>)
 

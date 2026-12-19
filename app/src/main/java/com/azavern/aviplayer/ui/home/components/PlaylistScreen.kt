@@ -77,7 +77,8 @@ fun PlaylistScreen(
     listState: LazyListState,
     bottomBarPadding: Dp,
     interactive: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    todayContent: @Composable () -> Unit = {}
 ) {
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
     var renamingId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -90,10 +91,12 @@ fun PlaylistScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(bottom = bottomBarPadding)
+                    .verticalScroll(rememberScrollState())
                     .padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
+                todayContent()
                 Icon(
                     Icons.Outlined.PlaylistPlay,
                     contentDescription = null,
@@ -120,6 +123,7 @@ fun PlaylistScreen(
                 userScrollEnabled = interactive,
                 contentPadding = PaddingValues(bottom = bottomBarPadding + HomeBarStyle.fabReserve)
             ) {
+                item { todayContent() }
                 items(playlists, key = { it.id }) { playlist ->
                     PlaylistCard(
                         playlist = playlist,
@@ -264,17 +268,18 @@ private fun PlaylistCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp)
             )
-            PlaylistExpiryLabel(playlist.expiresAt)
+            if (playlist.isToday) Text(stringResource(R.string.today_day_only), style = MaterialTheme.typography.bodySmall)
+            else PlaylistExpiryLabel(playlist.expiresAt)
         }
         Box {
             IconButton(onClick = { menuExpanded = true }, enabled = interactive) {
-                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.playlist_edit_title))
+                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(if (playlist.isToday) R.string.playlist_menu_delete else R.string.playlist_edit_title))
             }
             DropdownMenu(
                 expanded = interactive && menuExpanded,
                 onDismissRequest = { menuExpanded = false }
             ) {
-                DropdownMenuItem(
+                if (!playlist.isToday) DropdownMenuItem(
                     text = { Text(stringResource(R.string.playlist_edit_title), style = LocalTextStyle.current.withManrope()) },
                     onClick = {
                         menuExpanded = false
@@ -326,6 +331,7 @@ fun PlaylistNameDialog(
                     label = { Text(stringResource(R.string.playlist_name_hint)) },
                     singleLine = true
                 )
+                if (name.trim().equals("Today", true)) Text(stringResource(R.string.today_reserved), color = MaterialTheme.colorScheme.error)
                 Text(stringResource(R.string.playlist_expiry_label))
                 Box {
                     TextButton(enabled = !saving, onClick = { menuOpen = true }) {
@@ -369,7 +375,7 @@ fun PlaylistNameDialog(
                     invalid = (choice == -2 && expiry == null) || (expiry != null && expiry <= now)
                     if (!invalid && !saving) onConfirm(name, expiry) {}
                 },
-                enabled = name.isNotBlank() && !saving
+                enabled = name.isNotBlank() && !name.trim().equals("Today", true) && !saving
             ) { Text(confirmText) }
         },
         dismissButton = {
@@ -418,7 +424,7 @@ fun PlaylistPickerDialog(
         },
         text = {
             LazyColumn {
-                items(playlists, key = { it.id }) { playlist ->
+                items(playlists.filterNot { it.isToday }, key = { it.id }) { playlist ->
                     Text(
                         text = playlist.name,
                         style = MaterialTheme.typography.bodyLarge.withManrope(),

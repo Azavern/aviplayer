@@ -20,5 +20,6 @@ data class VideoItem(
     // di daftar — tambahan 2026-11-03 mengikuti layout referensi Veo.
     val width: Int = 0,
     val height: Int = 0,
+    val mediaStoreId: Long = 0L,
     val dateModified: Long = 0L  // DATE_MODIFIED MediaStore, detik sejak epoch; 0 bila tidak tersedia
 )

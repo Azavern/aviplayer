@@ -88,6 +88,10 @@ class VideoPlayerManager(private val context: Context) {
         private set
 
     /** Daftarkan listener event (satu untuk seluruh sesi; menempel ke setiap instance baru). */
+    fun matchesItem(id: Long): Boolean = itemId == id && exoPlayer?.currentMediaItem?.mediaId == mediaId && !isReleased
+    fun matchesMedia(id: String?): Boolean = id != null && id == mediaId
+    fun hasEnded(): Boolean = exoPlayer?.playbackState == Player.STATE_ENDED
+
     fun setEventListener(listener: PlayerEventListener) {
         eventListener?.let { old -> exoPlayer?.removeListener(old) }
         eventListener = listener

@@ -14,6 +14,7 @@ import com.azavern.aviplayer.data.model.SubtitleOutline
 import com.azavern.aviplayer.data.model.ThemeConfig
 import com.azavern.aviplayer.data.model.TitleConfig
 import com.azavern.aviplayer.data.source.PreferenceDataSource
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -34,6 +35,11 @@ import javax.inject.Inject
 class SettingsRepository @Inject constructor(
     private val preferenceDataSource: PreferenceDataSource
 ) {
+
+    fun getTodayAutoRemove(): Flow<Boolean> = preferenceDataSource.getTodayAutoRemove().retryWhen { error, _ ->
+        if (error is java.io.IOException) { kotlinx.coroutines.delay(1_000); true } else false
+    }
+    suspend fun setTodayAutoRemove(enabled: Boolean) = preferenceDataSource.setTodayAutoRemove(enabled)
 
     fun getAudioConfig(): Flow<AudioConfig> = preferenceDataSource.getAudioConfig()
 

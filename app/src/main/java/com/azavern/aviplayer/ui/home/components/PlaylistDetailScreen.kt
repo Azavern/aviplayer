@@ -79,7 +79,8 @@ fun PlaylistDetailScreen(
     onReorderFinished: () -> Unit,
     listState: LazyListState,
     bottomContentPadding: Dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    todayContent: @Composable () -> Unit = {}
 ) {
     var editing by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     if (editing) PlaylistNameDialog(
@@ -120,20 +121,20 @@ fun PlaylistDetailScreen(
                     )
                 }
             }
-            IconButton(onClick = { editing = true }) {
+            if (!playlist.isToday) IconButton(onClick = { editing = true }) {
                 Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.playlist_edit_title))
             }
             if (!isLoading && !hasError && entries.isNotEmpty()) {
                 IconButton(onClick = onPlayAll) {
                     Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.playlist_play_all))
                 }
-                IconButton(onClick = onAddVideos) {
+                if (!playlist.isToday) IconButton(onClick = onAddVideos) {
                     Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.playlist_detail_add_videos))
                 }
             }
         }
 
-        PlaylistExpiryLabel(playlist.expiresAt)
+        if (playlist.isToday) todayContent() else PlaylistExpiryLabel(playlist.expiresAt)
         if (isLoading || hasError || entries.isEmpty()) {
             Box(
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = bottomContentPadding),
@@ -144,7 +145,7 @@ fun PlaylistDetailScreen(
                     hasError -> Button(onClick = onRetry) {
                         Text(stringResource(R.string.playlist_detail_retry))
                     }
-                    else -> Button(
+                    else -> if (playlist.isToday) Text(stringResource(R.string.today_remaining_empty), modifier = Modifier.padding(16.dp)) else Button(
                         onClick = onAddVideos,
                         modifier = Modifier.heightIn(min = 52.dp)
                     ) {
@@ -153,7 +154,7 @@ fun PlaylistDetailScreen(
                 }
             }
         } else {
-            Text(
+            if (!playlist.isToday) Text(
                 text = stringResource(R.string.playlist_drag_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -185,6 +186,7 @@ fun PlaylistDetailScreen(
                                 }
                             )
                             .pointerInput(entry.id) {
+                                if (playlist.isToday) return@pointerInput
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {
                                         draggingIndex = latestIndex

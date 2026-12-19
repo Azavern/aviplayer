@@ -71,6 +71,7 @@ class PlaybackSession @Inject constructor(
     private val subtitleRepository: SubtitleRepository,
     @ApplicationContext private val context: Context,
     private val appAudio: AppAudioManager,
+    private val playlists: com.azavern.aviplayer.data.repository.PlaylistRepository,
     private val callMonitor: CallInterruptionMonitor
 ) {
     private val sessionScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -86,6 +87,7 @@ class PlaybackSession @Inject constructor(
     private var callManualPlayIntent: Boolean? = null
 
     init {
+        sessionScope.launch { settingsRepository.getTodayAutoRemove().collect { todayAutoRemove = it } }
         sessionScope.launch {
             settingsRepository.getGeneralSettings().retryWhen { error, attempt ->
                 if (error is IOException) {
@@ -144,6 +146,34 @@ class PlaybackSession @Inject constructor(
 
     /** Diekspos ke VideoSurface lewat PlayerScreen (bukan untuk dimanipulasi UI). */
     val player get() = playerManager.currentPlayer
+
+    private var todayAutoRemove = true
+    private val todayCycle = TodayWatchCycle()
+    private var todayItemDay = ""
+
+    private fun observeTodayCompletion(ended: Boolean = false) {
+        val state = _uiState.value
+        if (!playerManager.matchesItem(state.audioItemId) || needsResumeLookup || state.abRange.enabled || !todayAutoRemove) return
+        val position = playerManager.getCurrentPosition()
+        val duration = normalizedDuration()
+        todayCycle.observe(position, duration, ended)
+    }
+
+    private fun finishTodayItem() {
+        observeTodayCompletion()
+        if (_uiState.value.abRange.enabled || !todayAutoRemove || !todayCycle.claimCompletion()) return
+        val path = _uiState.value.videoPath
+        val day = todayItemDay
+        sessionScope.launch {
+            try { playlists.completeToday(path, day) }
+            catch (_: SQLException) { android.util.Log.w("PlayerSession", "Today completion write failed") }
+        }
+    }
+
+    private fun beginTodayItem(continuingPlayback: Boolean = false) {
+        todayCycle.begin(continuingPlayback)
+        todayItemDay = playlists.todayDay()
+    }
 
     private var positionTicker: Job? = null
     private var prepareJob: Job? = null
@@ -214,6 +244,8 @@ class PlaybackSession @Inject constructor(
             return
         }
         if (initializedPath == path && !playerManager.isReleased) return
+        finishTodayItem()
+        beginTodayItem()
         appAudio.setVideoSessionActive(true)
         initializedPath = path
         prepareJob?.cancel()
@@ -276,6 +308,7 @@ class PlaybackSession @Inject constructor(
         if (subtitleNeedsRecheck && subtitlePickerItem == null && !_uiState.value.subtitle.loading) restoreSubtitle()
         val state = _uiState.value
         if (playerManager.isReleased && state.videoPath.isNotBlank() && prepareJob?.isActive != true) {
+            todayCycle.reprepare()
             val playWhenReady = playAfterSubtitlePicker ?: resumeAfterWindowStop ?: true
             playAfterSubtitlePicker = null
             resumeAfterWindowStop = null
@@ -711,6 +744,7 @@ class PlaybackSession @Inject constructor(
     fun play() {
         cancelCallResume(playing = true)
         if (_uiState.value.playerState == PlayerState.Ended) {
+            beginTodayItem()
             playerManager.seekTo(0L)
         }
         playerManager.play()
@@ -767,6 +801,8 @@ class PlaybackSession @Inject constructor(
      */
     private fun playQueueItem(index: Int) {
         val item = queue.getOrNull(index) ?: return
+        finishTodayItem()
+        beginTodayItem()
         val leaving = _uiState.value
         if (!needsResumeLookup && leaving.videoId.isNotBlank() && leaving.videoPath.isNotBlank()) {
             val leavingPosition = playerManager.getCurrentPosition()
@@ -898,6 +934,7 @@ class PlaybackSession @Inject constructor(
     /** Maju satu langkah membungkus ke awal antrean (LOOP_ALL); antrean tunggal = putar ulang. */
     private fun advanceWrapped() {
         if (queue.size <= 1) {
+            beginTodayItem()
             seekTo(0L)
             play()
         } else {
@@ -908,6 +945,7 @@ class PlaybackSession @Inject constructor(
     /** Maju ke video acak selain yang sedang diputar (SHUFFLE); antrean tunggal = putar ulang. */
     private fun advanceShuffle() {
         if (queue.size <= 1) {
+            beginTodayItem()
             seekTo(0L)
             play()
         } else {
@@ -1072,6 +1110,7 @@ class PlaybackSession @Inject constructor(
      * meminta Stop yang sama tanpa menggandakan teardown.
      */
     fun onStop() {
+        finishTodayItem()
         if (!hasLiveSession && playerManager.isReleased && prepareJob?.isActive != true) return
         if (callPolicy.active) resumeAfterWindowStop = callManualPlayIntent ?: (pipPlayWhenReady || prepareJob?.isActive == true)
         else callMonitor.stop()
@@ -1124,9 +1163,14 @@ class PlaybackSession @Inject constructor(
                 // Video habis → lanjut sesuai mode putar (menu titik
                 // tiga): membungkus / acak / tutup player; SINGLE_LOOP
                 // ditangani repeat ExoPlayer sebelum sampai sini.
-                if (event.playbackState == Player.STATE_ENDED) onPlaybackEnded()
+                if (event.playbackState == Player.STATE_ENDED && playerManager.matchesItem(_uiState.value.audioItemId) && playerManager.hasEnded()) {
+                    observeTodayCompletion(ended = true)
+                    finishTodayItem()
+                    onPlaybackEnded()
+                }
             }
             is PlayerEvent.IsPlayingChanged -> {
+                if (event.isPlaying && !needsResumeLookup && playerManager.matchesItem(_uiState.value.audioItemId)) todayCycle.playbackObserved()
                 _uiState.update {
                     val state = when {
                         event.isPlaying -> PlayerState.Playing
@@ -1162,6 +1206,14 @@ class PlaybackSession @Inject constructor(
                 _uiState.update { it.copy(videoAspectRatio = ratio) }
             }
             is PlayerEvent.PositionDiscontinuity -> {
+                if (event.reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION && playerManager.matchesMedia(event.oldMediaId) && playerManager.matchesMedia(event.newMediaId) && !needsResumeLookup && !_uiState.value.abRange.enabled) {
+                    observeTodayCompletion(ended = true)
+                    finishTodayItem()
+                    beginTodayItem(continuingPlayback = playerManager.isPlaying())
+                } else if (event.reason == Player.DISCONTINUITY_REASON_SEEK && !needsResumeLookup && playerManager.matchesItem(_uiState.value.audioItemId) && playerManager.matchesMedia(event.newMediaId)) {
+                    todayCycle.playbackObserved()
+                    observeTodayCompletion()
+                }
                 _uiState.update { it.copy(currentPositionMs = playerManager.getCurrentPosition()) }
                 refreshSubtitleFrame()
             }
@@ -1179,6 +1231,8 @@ class PlaybackSession @Inject constructor(
                         durationMs = normalizedDuration()
                     )
                 }
+                if (_uiState.value.isPlaying && !needsResumeLookup && playerManager.matchesItem(_uiState.value.audioItemId)) todayCycle.playbackObserved()
+                observeTodayCompletion()
                 val now = android.os.SystemClock.elapsedRealtime()
                 val state = _uiState.value
                 if ((state.isInPip || state.backgroundServiceHeld) && !needsResumeLookup && now - lastPipSave >= 10_000) {

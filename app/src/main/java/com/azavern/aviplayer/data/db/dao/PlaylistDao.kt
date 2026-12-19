@@ -10,6 +10,12 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface PlaylistDao {
 
+    @Query("SELECT * FROM playlists ORDER BY id")
+    suspend fun allOnce(): List<PlaylistEntity>
+
+    @Query("SELECT isToday FROM playlists WHERE id = :id")
+    suspend fun isToday(id: Long): Boolean?
+
     @Insert
     suspend fun insert(entity: PlaylistEntity): Long
 
@@ -20,10 +26,10 @@ interface PlaylistDao {
     @Query("SELECT EXISTS(SELECT 1 FROM playlists WHERE id = :playlistId AND (expiresAt IS NULL OR expiresAt > :now))")
     suspend fun exists(playlistId: Long, now: Long): Boolean
 
-    @Query("UPDATE playlists SET name = :name, expiresAt = :expiresAt WHERE id = :id AND (expiresAt IS NULL OR expiresAt > :now)")
+    @Query("UPDATE playlists SET name = :name, expiresAt = :expiresAt WHERE isToday = 0 AND id = :id AND (expiresAt IS NULL OR expiresAt > :now)")
     suspend fun edit(id: Long, name: String, expiresAt: Long?, now: Long): Int
 
-    @Query("DELETE FROM playlists WHERE expiresAt IS NOT NULL AND expiresAt <= :now")
+    @Query("DELETE FROM playlists WHERE isToday = 0 AND expiresAt IS NOT NULL AND expiresAt <= :now")
     suspend fun deleteExpired(now: Long): Int
 
     @Query("DELETE FROM playlists WHERE id = :playlistId")
