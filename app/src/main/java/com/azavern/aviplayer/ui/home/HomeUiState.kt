@@ -15,6 +15,8 @@ import com.azavern.aviplayer.data.model.VideoItem
  * (dibersihkan HomeScreen lewat HomeViewModel.onNavigationHandled).
  */
 data class HomeUiState(
+    val playlistWriteBusy: Boolean = false,
+    val playlistWriteRevision: Int = 0,
     val videoList: HomeVideoList = HomeVideoList(),
     val folderVideoList: HomeVideoList = HomeVideoList(),
     val folders: List<FolderItem> = emptyList(),

@@ -90,6 +90,9 @@ fun HomeScreen(
     onNavigateToCustomization: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalPlaylistWriteStatus provides PlaylistWriteStatus(uiState.playlistWriteBusy, uiState.playlistWriteRevision)
+    ) {
     val context = LocalContext.current
     LaunchedEffect(viewModel, context) {
         var activeToast: Toast? = null
@@ -398,6 +401,7 @@ fun HomeScreen(
                                 playlist = openPlaylist,
                                 entries = uiState.playlistEntries,
                                 onBack = closePlaylist,
+                                onEdit = viewModel::renamePlaylist,
                                 isLoading = uiState.playlistEntriesLoading,
                                 hasError = uiState.playlistEntriesError,
                                 onRetry = { viewModel.onPlaylistClicked(openPlaylist.id) },
@@ -555,6 +559,7 @@ fun HomeScreen(
             )
             null -> Unit
         }
+    }
     }
 }
 

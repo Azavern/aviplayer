@@ -368,6 +368,12 @@ Daftar vertikal kartu: Surface, radius LG 20dp, bayangan MD, padding 20dp, jarak
 - Geser ke kanan untuk menggeser dan memudarkan detail sambil menampakkan daftar playlist. Tarikan pendek atau batal mengembalikan detail. Tombol kembali di header dan tombol Kembali sistem juga kembali ke daftar playlist.
 - Playlist kosong menampilkan aksi utama **Tambah Video** di tengah. Jika berisi, header menampilkan nama, jumlah video, dan ikon Putar Semua serta Tambah Video dengan label aksesibilitas. Daftar entri bisa diputar, diurutkan lewat tekan lama dan seret, atau dikeluarkan dari playlist.
 
+### 6.2a Durasi playlist biasa (2.11.0)
+- Buat dan **Edit Playlist** memakai dialog nama/durasi yang sama dari FAB, Tambah ke Playlist satu video, dan Tambah ke Playlist pilihan. Pilihan: **Permanen**, **1 / 3 / 7 / 30 hari**, atau **Tanggal dan jam custom**. Playlist lama dan Playlist NN otomatis tetap permanen.
+- Preset memakai hari kalender lokal dari saat menyimpan; jam mengikuti resolusi zona sistem saat loncatan DST. Custom memakai format `yyyy-MM-dd HH:mm`, waktu lokal, wajib valid dan di masa depan; jam yang tidak ada saat loncatan DST ditolak. Pada jam ambigu DST, offset pertama dipakai. Kedaluwarsa disimpan sebagai timestamp absolut.
+- Edit mempertahankan timestamp sampai pilihan diubah; pilih hari/custom untuk memperpanjang atau Permanen untuk membatalkannya. Daftar dan detail menampilkan **Permanen** atau **Kedaluwarsa [tanggal, jam, zona]**. Input dialog dipertahankan saat rotasi dan kegagalan; selama simpan, input/aksi tutup dikunci untuk mencegah pengiriman ganda.
+- Saat aplikasi terlihat, satu timer mengikuti kedaluwarsa terdekat. Periksa ulang ketika foreground, tab/daftar/detail playlist dibuka serta jam/zona berubah. Ketika aplikasi tertutup, penghapusan menunggu aplikasi aktif lagi. Playlist kedaluwarsa dan entri relasinya dihapus; file video, posisi putar, antrean dan sesi yang sedang berjalan tidak disentuh. Detail/pemilih menutup ketika playlist induk hilang.
+
 ### 6.3 Pemilih video untuk playlist
 - Layar khusus menampilkan nama playlist dan tab Video dan Folder. Aksi **Tambah ke Playlist** dan **Hapus dari playlist** berada di bar melayang. Mini-player dan navbar utama disembunyikan selama memilih.
 - Pencarian, urutan video, jumlah terpilih, dan pilih/lepas semua tersedia di luar bar aksi. Pilihan bertahan saat mengganti tab, mencari, dan keluar-masuk folder. Ketuk folder untuk membukanya atau tekan lama untuk memilih seluruh isinya. Angka terpilih menunjukkan pilihan sebagian atau penuh.

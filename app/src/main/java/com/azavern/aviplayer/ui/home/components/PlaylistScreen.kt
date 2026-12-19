@@ -1,5 +1,9 @@
 package com.azavern.aviplayer.ui.home.components
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.azavern.aviplayer.utils.PlaylistExpiry
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +35,8 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +58,9 @@ import com.azavern.aviplayer.ui.theme.withTabularNumbers
 import com.azavern.aviplayer.data.model.PlaylistInfo
 import com.azavern.aviplayer.utils.TimeUtils
 
+internal data class PlaylistWriteStatus(val busy: Boolean = false, val revision: Int = 0)
+internal val LocalPlaylistWriteStatus = staticCompositionLocalOf { PlaylistWriteStatus() }
+
 /**
  * Tab Playlist (Milestone 10): kartu per playlist (strip maks 3
  * thumbnail, nama, jumlah video + total durasi), menu rename/hapus,
@@ -62,16 +71,17 @@ import com.azavern.aviplayer.utils.TimeUtils
 fun PlaylistScreen(
     playlists: List<PlaylistInfo>,
     onPlaylistClick: (Long) -> Unit,
-    onCreatePlaylist: (String) -> Unit,
-    onRenamePlaylist: (Long, String) -> Unit,
+    onCreatePlaylist: (String, Long?, (Boolean) -> Unit) -> Unit,
+    onRenamePlaylist: (Long, String, Long?, (Boolean) -> Unit) -> Unit,
     onDeletePlaylist: (Long) -> Unit,
     listState: LazyListState,
     bottomBarPadding: Dp,
     interactive: Boolean,
     modifier: Modifier = Modifier
 ) {
-    var showCreateDialog by remember { mutableStateOf(false) }
-    var renaming by remember { mutableStateOf<PlaylistInfo?>(null) }
+    var showCreateDialog by rememberSaveable { mutableStateOf(false) }
+    var renamingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val renaming = playlists.firstOrNull { it.id == renamingId }
     var deleting by remember { mutableStateOf<PlaylistInfo?>(null) }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -115,7 +125,7 @@ fun PlaylistScreen(
                         playlist = playlist,
                         interactive = interactive,
                         onClick = { onPlaylistClick(playlist.id) },
-                        onRename = { renaming = playlist },
+                        onRename = { renamingId = playlist.id },
                         onDelete = { deleting = playlist }
                     )
                 }
@@ -141,23 +151,28 @@ fun PlaylistScreen(
             title = stringResource(R.string.playlist_create_title),
             initialName = "",
             confirmText = stringResource(R.string.playlist_create_action),
-            onConfirm = { name ->
-                onCreatePlaylist(name)
-                showCreateDialog = false
+            onConfirm = { name, expiry, done ->
+                onCreatePlaylist(name, expiry) { success ->
+                    done(success)
+                    if (success) showCreateDialog = false
+                }
             },
             onDismiss = { showCreateDialog = false }
         )
     }
     renaming?.let { playlist ->
         PlaylistNameDialog(
-            title = stringResource(R.string.playlist_rename_title),
+            title = stringResource(R.string.playlist_edit_title),
             initialName = playlist.name,
+            initialExpiry = playlist.expiresAt,
             confirmText = stringResource(R.string.playlist_save),
-            onConfirm = { name ->
-                onRenamePlaylist(playlist.id, name)
-                renaming = null
+            onConfirm = { name, expiry, done ->
+                onRenamePlaylist(playlist.id, name, expiry) { success ->
+                    done(success)
+                    if (success) renamingId = null
+                }
             },
-            onDismiss = { renaming = null }
+            onDismiss = { renamingId = null }
         )
     }
     deleting?.let { playlist ->
@@ -249,17 +264,18 @@ private fun PlaylistCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp)
             )
+            PlaylistExpiryLabel(playlist.expiresAt)
         }
         Box {
             IconButton(onClick = { menuExpanded = true }, enabled = interactive) {
-                Icon(Icons.Filled.MoreVert, contentDescription = null)
+                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.playlist_edit_title))
             }
             DropdownMenu(
                 expanded = interactive && menuExpanded,
                 onDismissRequest = { menuExpanded = false }
             ) {
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.playlist_menu_rename), style = LocalTextStyle.current.withManrope()) },
+                    text = { Text(stringResource(R.string.playlist_edit_title), style = LocalTextStyle.current.withManrope()) },
                     onClick = {
                         menuExpanded = false
                         onRename()
@@ -283,29 +299,81 @@ fun PlaylistNameDialog(
     title: String,
     initialName: String,
     confirmText: String,
-    onConfirm: (String) -> Unit,
-    onDismiss: () -> Unit
+    onConfirm: (String, Long?, (Boolean) -> Unit) -> Unit,
+    onDismiss: () -> Unit,
+    initialExpiry: Long? = null
 ) {
-    var name by remember { mutableStateOf(initialName) }
+    var name by rememberSaveable { mutableStateOf(initialName) }
+    var choice by rememberSaveable { mutableStateOf(if (initialExpiry == null) 0 else -1) }
+    var custom by rememberSaveable { mutableStateOf(initialExpiry?.let(PlaylistExpiry::inputText).orEmpty()) }
+    var invalid by rememberSaveable { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    val writeStatus = LocalPlaylistWriteStatus.current
+    val saving = writeStatus.busy
+    val initialRevision = rememberSaveable { writeStatus.revision }
+    LaunchedEffect(writeStatus.revision) {
+        if (writeStatus.revision != initialRevision) onDismiss()
+    }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!saving) onDismiss() },
         title = { Text(title, style = LocalTextStyle.current.withInter()) },
         text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text(stringResource(R.string.playlist_name_hint)) },
-                singleLine = true
-            )
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    enabled = !saving,
+                    label = { Text(stringResource(R.string.playlist_name_hint)) },
+                    singleLine = true
+                )
+                Text(stringResource(R.string.playlist_expiry_label))
+                Box {
+                    TextButton(enabled = !saving, onClick = { menuOpen = true }) {
+                        Text(when (choice) {
+                            -1 -> stringResource(R.string.playlist_expiry_keep)
+                            0 -> stringResource(R.string.playlist_expiry_permanent)
+                            -2 -> stringResource(R.string.playlist_expiry_custom)
+                            else -> stringResource(R.string.playlist_expiry_days, choice)
+                        })
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        listOf(0, 1, 3, 7, 30, -2).forEach { days ->
+                            DropdownMenuItem(text = { Text(when (days) {
+                                0 -> stringResource(R.string.playlist_expiry_permanent)
+                                -2 -> stringResource(R.string.playlist_expiry_custom)
+                                else -> stringResource(R.string.playlist_expiry_days, days)
+                            }) }, onClick = { choice = days; invalid = false; menuOpen = false })
+                        }
+                    }
+                }
+                if (choice == -2) {
+                    OutlinedTextField(value = custom, onValueChange = { custom = it; invalid = false },
+                        label = { Text(stringResource(R.string.playlist_expiry_format)) },
+                        singleLine = true, enabled = !saving, isError = invalid)
+                }
+                if (choice == -1 && initialExpiry != null) PlaylistExpiryLabel(initialExpiry)
+                if (invalid) Text(stringResource(R.string.playlist_expiry_invalid), color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.playlist_expiry_help), style = MaterialTheme.typography.bodySmall)
+            }
         },
         confirmButton = {
             TextButton(
-                onClick = { onConfirm(name) },
-                enabled = name.isNotBlank()
+                onClick = {
+                    val now = System.currentTimeMillis()
+                    val expiry = when {
+                        choice == -1 -> initialExpiry
+                        choice == -2 -> PlaylistExpiry.parse(custom)
+                        choice > 0 -> PlaylistExpiry.preset(choice, now)
+                        else -> null
+                    }
+                    invalid = (choice == -2 && expiry == null) || (expiry != null && expiry <= now)
+                    if (!invalid && !saving) onConfirm(name, expiry) {}
+                },
+                enabled = name.isNotBlank() && !saving
             ) { Text(confirmText) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(enabled = !saving, onClick = onDismiss) {
                 Text(stringResource(R.string.playlist_cancel))
             }
         }
@@ -322,11 +390,11 @@ fun PlaylistPickerDialog(
     videoTitle: String,
     playlists: List<PlaylistInfo>,
     onPick: (Long) -> Unit,
-    onCreateAndPick: (String) -> Unit,
+    onCreateAndPick: (String, Long?, (Boolean) -> Unit) -> Unit,
     onDismiss: () -> Unit,
     videoTitleIsCount: Boolean = false
 ) {
-    var creatingNew by remember { mutableStateOf(false) }
+    var creatingNew by rememberSaveable { mutableStateOf(false) }
 
     if (creatingNew) {
         PlaylistNameDialog(
@@ -379,5 +447,15 @@ fun PlaylistPickerDialog(
                 Text(stringResource(R.string.playlist_cancel))
             }
         }
+    )
+}
+
+@Composable
+fun PlaylistExpiryLabel(expiresAt: Long?) {
+    Text(
+        text = if (expiresAt == null) stringResource(R.string.playlist_expiry_permanent)
+            else stringResource(R.string.playlist_expiry_until, PlaylistExpiry.display(expiresAt)),
+        style = MaterialTheme.typography.bodySmall.withTabularNumbers(),
+        color = MaterialTheme.colorScheme.onSurfaceVariant
     )
 }

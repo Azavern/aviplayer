@@ -119,6 +119,7 @@ class HomeViewModel @Inject constructor(
      * kembali dari PlayerActivity.
      */
     fun onResume() {
+        checkPlaylistExpiry()
         if (_uiState.value.hasPermission) refreshPlaybackInfo()
     }
 
@@ -218,6 +219,7 @@ class HomeViewModel @Inject constructor(
     }
 
     fun onTabSelected(tab: HomeTab) {
+        if (tab == HomeTab.PLAYLIST) checkPlaylistExpiry()
         _uiState.update { it.withSelectionCleared().copy(activeTab = tab) }
     }
 
@@ -378,7 +380,12 @@ class HomeViewModel @Inject constructor(
 
     // ---- Playlist (Milestone 10) ----
 
+    private fun checkPlaylistExpiry() {
+        viewModelScope.launch { libraryOperationOrNull { playlistRepository.removeExpiredPlaylists() } }
+    }
+
     fun loadPlaylists() {
+        checkPlaylistExpiry()
         viewModelScope.launch {
             playlistRepository.getAllPlaylists()
                 .catch { e ->
@@ -386,23 +393,25 @@ class HomeViewModel @Inject constructor(
                 }
                 .collect { playlists ->
                     _uiState.update { it.copy(playlists = playlists, isPlaylistRefreshing = false) }
+                    val openId = _uiState.value.openPlaylistId
+                    if (openId != null && playlists.none { it.id == openId }) onClosePlaylist()
                 }
         }
     }
 
-    fun createPlaylist(name: String) {
+    fun createPlaylist(name: String, expiresAt: Long?, onFinished: (Boolean) -> Unit) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
-        writePlaylist { playlistRepository.createPlaylist(trimmed) > 0 }
+        writePlaylist(onFinished = onFinished) { playlistRepository.createPlaylist(trimmed, expiresAt) > 0 }
     }
 
-    fun renamePlaylist(playlistId: Long, newName: String) {
+    fun renamePlaylist(playlistId: Long, newName: String, expiresAt: Long?, onFinished: (Boolean) -> Unit) {
         val trimmed = newName.trim()
         if (trimmed.isEmpty()) return
         val current = _uiState.value.playlists.find { it.id == playlistId }
-        if (current?.name == trimmed) return
-        writePlaylist(noRowsMessage = R.string.library_result_playlist_missing) {
-            playlistRepository.renamePlaylist(playlistId, trimmed) > 0
+        if (current?.name == trimmed && current.expiresAt == expiresAt) { onFinished(true); return }
+        writePlaylist(noRowsMessage = R.string.library_result_playlist_missing, onFinished = onFinished) {
+            playlistRepository.editPlaylist(playlistId, trimmed, expiresAt) > 0
         }
     }
 
@@ -415,6 +424,7 @@ class HomeViewModel @Inject constructor(
 
     /** Buka detail playlist: muat entrinya dan ikuti perubahannya. */
     fun onPlaylistClicked(playlistId: Long) {
+        checkPlaylistExpiry()
         storedPlaylistEntries = emptyList()
         _uiState.update {
             it.copy(
@@ -439,10 +449,11 @@ class HomeViewModel @Inject constructor(
         playlistEntriesJob?.cancel()
         playlistEntriesJob = null
         storedPlaylistEntries = emptyList()
-        closePlaylistPicker()
+        pickerVideosJob?.cancel()
+        pickerVideosJob = null
         _uiState.update {
             it.copy(
-                openPlaylistId = null, playlistEntries = emptyList(),
+                openPlaylistId = null, playlistEntries = emptyList(), playlistPicker = null,
                 playlistEntriesLoading = false, playlistEntriesError = false
             )
         }
@@ -546,6 +557,10 @@ class HomeViewModel @Inject constructor(
         updatePicker { copy(busy = true, confirmation = null) }
         viewModelScope.launch {
             val result = libraryOperationOrNull { picker.write() }
+            // The parent may expire while metadata or the transaction is in flight.
+            if (_uiState.value.openPlaylistId != picker.playlistId ||
+                _uiState.value.playlistPicker?.playlistId != picker.playlistId
+            ) return@launch
             updatePicker { copy(busy = false) }
             when (result) {
                 PlaylistPickWriteResult.Saved -> {
@@ -598,14 +613,15 @@ class HomeViewModel @Inject constructor(
     }
 
     /** Dialog pemilih: buat playlist baru lalu langsung isi dengan video yang menunggu. */
-    fun createPlaylistAndAddPending(name: String) {
+    fun createPlaylistAndAddPending(name: String, expiresAt: Long?, onFinished: (Boolean) -> Unit) {
         val trimmed = name.trim()
         val video = _uiState.value.pendingPlaylistVideo ?: return
         if (trimmed.isEmpty()) return
-        _uiState.update { it.copy(pendingPlaylistVideo = null) }
-        writePlaylist(onSaved = ::exitSelectionMode) {
-            playlistRepository.createPlaylistWithVideos(trimmed, listOf(video.path))
-            true
+        writePlaylist(onFinished = onFinished, onSaved = {
+            _uiState.update { it.copy(pendingPlaylistVideo = null) }
+            exitSelectionMode()
+        }) {
+            playlistRepository.createPlaylistWithVideos(trimmed, listOf(video.path), expiresAt)
         }
     }
 
@@ -658,8 +674,11 @@ class HomeViewModel @Inject constructor(
     private fun writePlaylist(
         noRowsMessage: Int = R.string.library_result_failure,
         onSaved: () -> Unit = {},
+        onFinished: (Boolean) -> Unit = {},
         write: suspend () -> Boolean
     ) {
+        if (_uiState.value.playlistWriteBusy) { onFinished(false); return }
+        _uiState.update { it.copy(playlistWriteBusy = true) }
         viewModelScope.launch {
             val message = when (libraryOperationOrNull(write)) {
                 true -> {
@@ -669,6 +688,10 @@ class HomeViewModel @Inject constructor(
                 false -> noRowsMessage
                 null -> R.string.library_result_failure
             }
+            val success = message == R.string.library_result_success
+            _uiState.update { it.copy(playlistWriteBusy = false,
+                playlistWriteRevision = it.playlistWriteRevision + if (success) 1 else 0) }
+            onFinished(success)
             libraryResults.send(message)
         }
     }
@@ -961,7 +984,7 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             val saved = libraryOperationOrNull {
                 playlistRepository.createPlaylistWithVideos(nextAutoPlaylistName(), selected.map { it.path })
-            } != null
+            } == true
             if (!saved) {
                 libraryResults.send(R.string.library_result_failure)
                 return@launch
@@ -1015,14 +1038,15 @@ class HomeViewModel @Inject constructor(
     }
 
     /** Dialog pemilih: buat playlist baru lalu isi dengan seluruh pilihan. */
-    fun createPlaylistAndAddSelection(name: String) {
+    fun createPlaylistAndAddSelection(name: String, expiresAt: Long?, onFinished: (Boolean) -> Unit) {
         val trimmed = name.trim()
         val selected = orderedSelectedVideos()
         if (trimmed.isEmpty() || selected.isEmpty()) return
-        _uiState.update { it.copy(playlistPickerForSelection = false) }
-        writePlaylist(onSaved = ::exitSelectionMode) {
-            playlistRepository.createPlaylistWithVideos(trimmed, selected.map { it.path })
-            true
+        writePlaylist(onFinished = onFinished, onSaved = {
+            _uiState.update { it.copy(playlistPickerForSelection = false) }
+            exitSelectionMode()
+        }) {
+            playlistRepository.createPlaylistWithVideos(trimmed, selected.map { it.path }, expiresAt)
         }
     }
 

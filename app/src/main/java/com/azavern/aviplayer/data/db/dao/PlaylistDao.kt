@@ -17,11 +17,14 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlists ORDER BY createdAt ASC")
     fun getAll(): Flow<List<PlaylistEntity>>
 
-    @Query("SELECT EXISTS(SELECT 1 FROM playlists WHERE id = :playlistId)")
-    suspend fun exists(playlistId: Long): Boolean
+    @Query("SELECT EXISTS(SELECT 1 FROM playlists WHERE id = :playlistId AND (expiresAt IS NULL OR expiresAt > :now))")
+    suspend fun exists(playlistId: Long, now: Long): Boolean
 
-    @Query("UPDATE playlists SET name = :newName WHERE id = :playlistId")
-    suspend fun rename(playlistId: Long, newName: String): Int
+    @Query("UPDATE playlists SET name = :name, expiresAt = :expiresAt WHERE id = :id AND (expiresAt IS NULL OR expiresAt > :now)")
+    suspend fun edit(id: Long, name: String, expiresAt: Long?, now: Long): Int
+
+    @Query("DELETE FROM playlists WHERE expiresAt IS NOT NULL AND expiresAt <= :now")
+    suspend fun deleteExpired(now: Long): Int
 
     @Query("DELETE FROM playlists WHERE id = :playlistId")
     suspend fun deleteById(playlistId: Long): Int

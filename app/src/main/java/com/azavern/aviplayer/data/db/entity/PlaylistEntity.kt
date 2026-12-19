@@ -11,5 +11,6 @@ import androidx.room3.PrimaryKey
 data class PlaylistEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
-    val createdAt: Long
+    val createdAt: Long,
+    val expiresAt: Long? = null
 )

@@ -41,14 +41,25 @@ class PlaylistRepository @Inject constructor(
     private val database: AppDatabase
 ) {
 
-    suspend fun createPlaylist(name: String): Long = playlistDao.insert(
-        PlaylistEntity(name = name, createdAt = System.currentTimeMillis())
-    )
+    suspend fun createPlaylist(name: String, expiresAt: Long? = null): Long {
+        val now = System.currentTimeMillis()
+        if (expiresAt != null && expiresAt <= now) return 0L
+        return playlistDao.insert(PlaylistEntity(name = name, createdAt = now, expiresAt = expiresAt))
+    }
 
     suspend fun deletePlaylist(id: Long) = playlistDao.deleteById(id)
 
-    suspend fun renamePlaylist(id: Long, newName: String) =
-        playlistDao.rename(id, newName)
+    suspend fun editPlaylist(id: Long, name: String, expiresAt: Long?): Int {
+        val now = System.currentTimeMillis()
+        if (expiresAt != null && expiresAt <= now) return 0
+        return playlistDao.edit(id, name, expiresAt, now)
+    }
+
+    suspend fun removeExpiredPlaylists(): Int = playlistDao.deleteExpired(System.currentTimeMillis())
+
+    fun observeExpiry(): Flow<Long?> = playlistDao.getAll().map { rows ->
+        rows.mapNotNull { it.expiresAt }.minOrNull()
+    }
 
     /** Semua playlist + ringkasannya (jumlah video, total durasi, maks 3 thumbnail). */
     fun getAllPlaylists(): Flow<List<PlaylistInfo>> = combine(
@@ -64,6 +75,7 @@ class PlaylistRepository @Inject constructor(
                 videoCount = own.size,
                 totalDurationMs = own.sumOf { it.durationMs },
                 createdAt = playlist.createdAt,
+                expiresAt = playlist.expiresAt,
                 thumbnailPaths = own.take(3).map { it.videoPath }
             )
         }
@@ -72,7 +84,7 @@ class PlaylistRepository @Inject constructor(
     suspend fun addVideosToPlaylist(playlistId: Long, videoPaths: List<String>): Boolean {
         val entries = prepareEntries(videoPaths)
         return database.withWriteTransaction {
-            if (!playlistDao.exists(playlistId)) return@withWriteTransaction false
+            if (!playlistDao.exists(playlistId, System.currentTimeMillis())) return@withWriteTransaction false
             appendEntries(playlistId, entries)
             true
         }
@@ -86,7 +98,7 @@ class PlaylistRepository @Inject constructor(
         val entries = prepareEntries(paths)
         if (entries.any { (_, video) -> video == null }) return PlaylistPickWriteResult.MissingMedia
         return database.withWriteTransaction {
-            if (!playlistDao.exists(playlistId)) return@withWriteTransaction PlaylistPickWriteResult.MissingPlaylist
+            if (!playlistDao.exists(playlistId, System.currentTimeMillis())) return@withWriteTransaction PlaylistPickWriteResult.MissingPlaylist
             val existing = entryDao.getByPlaylistOnce(playlistId).mapTo(hashSetOf()) { it.videoPath }
             val duplicates = paths.filterTo(linkedSetOf()) { it in existing }
             if (!approvedDuplicates.containsAll(duplicates)) {
@@ -102,7 +114,7 @@ class PlaylistRepository @Inject constructor(
         paths: List<String>,
         removeAll: Boolean?
     ): PlaylistPickWriteResult = database.withWriteTransaction {
-        if (!playlistDao.exists(playlistId)) return@withWriteTransaction PlaylistPickWriteResult.MissingPlaylist
+        if (!playlistDao.exists(playlistId, System.currentTimeMillis())) return@withWriteTransaction PlaylistPickWriteResult.MissingPlaylist
         val entries = entryDao.getByPlaylistOnce(playlistId).groupBy { it.videoPath }
         val selected = paths.map { entries[it].orEmpty() }
         if (selected.any { it.isEmpty() }) return@withWriteTransaction PlaylistPickWriteResult.MissingEntries
@@ -116,9 +128,14 @@ class PlaylistRepository @Inject constructor(
         PlaylistPickWriteResult.Saved
     }
 
-    suspend fun createPlaylistWithVideos(name: String, videoPaths: List<String>) {
+    suspend fun createPlaylistWithVideos(name: String, videoPaths: List<String>, expiresAt: Long? = null): Boolean {
         val entries = prepareEntries(videoPaths)
-        database.withWriteTransaction { appendEntries(createPlaylist(name), entries) }
+        return database.withWriteTransaction {
+            val id = createPlaylist(name, expiresAt)
+            if (id <= 0) return@withWriteTransaction false
+            appendEntries(id, entries)
+            true
+        }
     }
 
     // Resolve media metadata before taking Room's writer connection.

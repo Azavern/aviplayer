@@ -365,4 +365,14 @@
     <string name="audio_save_failed">Pengaturan audio gagal disimpan. Coba ubah lagi.</string>
     <string name="audio_playback_failed">Audio aplikasi gagal diputar.</string>
     <string name="audio_retry">Coba lagi</string>
+    <string name="playlist_edit_title">Edit Playlist</string>
+    <string name="playlist_expiry_label">Durasi playlist</string>
+    <string name="playlist_expiry_permanent">Permanen</string>
+    <string name="playlist_expiry_keep">Pertahankan kedaluwarsa</string>
+    <string name="playlist_expiry_days">%1$d hari</string>
+    <string name="playlist_expiry_custom">Tanggal dan jam custom</string>
+    <string name="playlist_expiry_format">yyyy-MM-dd HH:mm (waktu lokal)</string>
+    <string name="playlist_expiry_invalid">Masukkan tanggal dan jam lokal yang valid di masa depan.</string>
+    <string name="playlist_expiry_until">Kedaluwarsa %1$s</string>
+    <string name="playlist_expiry_help">Saat kedaluwarsa, playlist dihapus ketika aplikasi aktif. File video dan antrean pemutaran tetap aman. Pilihan hari dihitung dari sekarang.</string>
 </resources>

@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PlayArrow
@@ -66,6 +67,7 @@ fun PlaylistDetailScreen(
     playlist: PlaylistInfo,
     entries: List<PlaylistEntry>,
     onBack: () -> Unit,
+    onEdit: (Long, String, Long?, (Boolean) -> Unit) -> Unit,
     isLoading: Boolean,
     hasError: Boolean,
     onRetry: () -> Unit,
@@ -79,6 +81,15 @@ fun PlaylistDetailScreen(
     bottomContentPadding: Dp,
     modifier: Modifier = Modifier
 ) {
+    var editing by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (editing) PlaylistNameDialog(
+        title = stringResource(R.string.playlist_edit_title), initialName = playlist.name,
+        initialExpiry = playlist.expiresAt, confirmText = stringResource(R.string.playlist_save),
+        onConfirm = { name, expiry, done -> onEdit(playlist.id, name, expiry) { success ->
+            done(success); if (success) editing = false
+        } },
+        onDismiss = { editing = false }
+    )
     var draggingIndex by remember { mutableStateOf<Int?>(null) }
     var dragOffsetPx by remember { mutableFloatStateOf(0f) }
 
@@ -109,6 +120,9 @@ fun PlaylistDetailScreen(
                     )
                 }
             }
+            IconButton(onClick = { editing = true }) {
+                Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.playlist_edit_title))
+            }
             if (!isLoading && !hasError && entries.isNotEmpty()) {
                 IconButton(onClick = onPlayAll) {
                     Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.playlist_play_all))
@@ -119,6 +133,7 @@ fun PlaylistDetailScreen(
             }
         }
 
+        PlaylistExpiryLabel(playlist.expiresAt)
         if (isLoading || hasError || entries.isEmpty()) {
             Box(
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = bottomContentPadding),

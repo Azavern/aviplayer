@@ -11,6 +11,7 @@ data class PlaylistInfo(
     val videoCount: Int,
     val totalDurationMs: Long,
     val createdAt: Long,
+    val expiresAt: Long? = null,
     val thumbnailPaths: List<String>    // maks 3, untuk strip thumbnail
 )
 

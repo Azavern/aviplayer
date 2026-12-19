@@ -23,8 +23,12 @@ class MainApplication : Application(), SingletonImageLoader.Factory {
     @Inject
     lateinit var audio: AppAudioManager
 
+    @Inject
+    lateinit var playlistExpiry: com.azavern.aviplayer.data.repository.PlaylistExpiryMonitor
+
     override fun onCreate() {
         super.onCreate()
+        playlistExpiry.register(this)
         AppAudioLifecycle(audio).register(this)
         audio.start()
     }
