@@ -92,9 +92,9 @@ import kotlin.math.roundToInt
  * komponen ini hanya membaca state dan memanggil callback.
  *
  * Pita atas/bawah menahan drag biasa yang dimulai di sana saat kontrol
- * tampil. Visibilitas diambil saat pointer down. Di ruang kosong, ketuk
- * dan tekan-tahan tetap tersedia. Saat kontrol sembunyi semua gesture
- * aplikasi dapat dimulai di pita tersebut.
+ * tampil. Tepi 24dp selalu menahan geser, termasuk geser ketika menahan
+ * speed. Posisi awal dipakai sampai jari lepas; ketukan dan tahan diam
+ * tetap tersedia di seluruh permukaan yang tidak dimiliki kontrol.
  *
  * Ambang mulai drag seek horizontal (RP1, perintah Veo 2026-11-13):
  * lebih kecil dari touchSlop sistem (Constants.GESTURE_SEEK_START_DP),
@@ -145,6 +145,7 @@ fun GestureOverlay(
                 val slop = viewConfiguration.touchSlop
                 val topDragGuardPx = Constants.GESTURE_TOP_DRAG_GUARD_DP.dp.toPx()
                 val bottomDragGuardPx = Constants.GESTURE_BOTTOM_DRAG_GUARD_DP.dp.toPx()
+                val edgeDragGuardPx = Constants.GESTURE_EDGE_DRAG_GUARD_DP.dp.toPx()
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     if (down.isConsumed) return@awaitEachGesture
@@ -152,8 +153,13 @@ fun GestureOverlay(
                     val snapshot = stateRef.value
                     val startX = down.position.x
                     val startY = down.position.y
-                    val dragBlocked = controlsVisibleRef.value &&
-                        (startY < topDragGuardPx || startY > size.height - bottomDragGuardPx)
+                    val edgeDragBlocked = GestureZoneCalculator.isEdgeDragStart(
+                        startY, size.height.toFloat(), edgeDragGuardPx
+                    )
+                    val dragBlocked = GestureZoneCalculator.blocksOrdinaryDrag(
+                        startY, size.height.toFloat(), edgeDragGuardPx, controlsVisibleRef.value,
+                        topDragGuardPx, bottomDragGuardPx
+                    )
                     val zone = GestureZoneCalculator.getZone(startX, size.width.toFloat())
                     val startBrightness = snapshot.brightnessLevel.coerceIn(0f, 1f)
                     val startVolume = snapshot.volumeLevel
@@ -231,7 +237,7 @@ fun GestureOverlay(
                             if (holding) {
                                 // Mode tahan: gerakan dimiliki speed —
                                 // bukan seek/brightness/volume.
-                                if (!holdLocked) {
+                                if (!holdLocked && !edgeDragBlocked) {
                                     // Langkah level dari geser
                                     // horizontal (kiri turun, kanan
                                     // naik); sisa jarak disimpan untuk

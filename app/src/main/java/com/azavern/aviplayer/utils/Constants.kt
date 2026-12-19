@@ -68,6 +68,8 @@ object Constants {
     const val RESUME_END_MARGIN_MS = 3_000L
     const val RESUME_TOLERANCE_MS = 100L
 
+    // Tepi tipis selalu menahan geser, tanpa membatasi ketukan atau posisi akhirnya.
+    const val GESTURE_EDGE_DRAG_GUARD_DP = 24
     // Pita tempat drag biasa tidak boleh dimulai saat kontrol tampil.
     // Atas ≈ tinggi bar judul (52) + margin 20.
     const val GESTURE_TOP_DRAG_GUARD_DP = 72

@@ -30,12 +30,10 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -296,94 +294,6 @@ private fun PlaylistCard(
             }
         }
     }
-}
-
-/** Dialog nama playlist — dipakai buat baru & ganti nama & pemilih. */
-@Composable
-fun PlaylistNameDialog(
-    title: String,
-    initialName: String,
-    confirmText: String,
-    onConfirm: (String, Long?, (Boolean) -> Unit) -> Unit,
-    onDismiss: () -> Unit,
-    initialExpiry: Long? = null
-) {
-    var name by rememberSaveable { mutableStateOf(initialName) }
-    var choice by rememberSaveable { mutableStateOf(if (initialExpiry == null) 0 else -1) }
-    var custom by rememberSaveable { mutableStateOf(initialExpiry?.let(PlaylistExpiry::inputText).orEmpty()) }
-    var invalid by rememberSaveable { mutableStateOf(false) }
-    var menuOpen by remember { mutableStateOf(false) }
-    val writeStatus = LocalPlaylistWriteStatus.current
-    val saving = writeStatus.busy
-    val initialRevision = rememberSaveable { writeStatus.revision }
-    LaunchedEffect(writeStatus.revision) {
-        if (writeStatus.revision != initialRevision) onDismiss()
-    }
-    AlertDialog(
-        onDismissRequest = { if (!saving) onDismiss() },
-        title = { Text(title, style = LocalTextStyle.current.withInter()) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    enabled = !saving,
-                    label = { Text(stringResource(R.string.playlist_name_hint)) },
-                    singleLine = true
-                )
-                if (name.trim().equals("Today", true)) Text(stringResource(R.string.today_reserved), color = MaterialTheme.colorScheme.error)
-                Text(stringResource(R.string.playlist_expiry_label))
-                Box {
-                    TextButton(enabled = !saving, onClick = { menuOpen = true }) {
-                        Text(when (choice) {
-                            -1 -> stringResource(R.string.playlist_expiry_keep)
-                            0 -> stringResource(R.string.playlist_expiry_permanent)
-                            -2 -> stringResource(R.string.playlist_expiry_custom)
-                            else -> stringResource(R.string.playlist_expiry_days, choice)
-                        })
-                    }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        listOf(0, 1, 3, 7, 30, -2).forEach { days ->
-                            DropdownMenuItem(text = { Text(when (days) {
-                                0 -> stringResource(R.string.playlist_expiry_permanent)
-                                -2 -> stringResource(R.string.playlist_expiry_custom)
-                                else -> stringResource(R.string.playlist_expiry_days, days)
-                            }) }, onClick = { choice = days; invalid = false; menuOpen = false })
-                        }
-                    }
-                }
-                if (choice == -2) {
-                    OutlinedTextField(value = custom, onValueChange = { custom = it; invalid = false },
-                        label = { Text(stringResource(R.string.playlist_expiry_format)) },
-                        singleLine = true, enabled = !saving, isError = invalid)
-                }
-                if (choice == -1 && initialExpiry != null) PlaylistExpiryLabel(initialExpiry)
-                if (invalid) Text(stringResource(R.string.playlist_expiry_invalid), color = MaterialTheme.colorScheme.error)
-                Text(stringResource(R.string.playlist_expiry_help), style = MaterialTheme.typography.bodySmall)
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val now = System.currentTimeMillis()
-                    val expiry = when {
-                        choice == -1 -> initialExpiry
-                        choice == -2 -> PlaylistExpiry.parse(custom)
-                        choice > 0 -> PlaylistExpiry.preset(choice, now)
-                        else -> null
-                    }
-                    invalid = (choice == -2 && expiry == null) || (expiry != null && expiry <= now)
-                    if (!invalid && !saving) onConfirm(name, expiry) {}
-                },
-                enabled = name.isNotBlank() && !name.trim().equals("Today", true) && !saving
-            ) { Text(confirmText) }
-        },
-        dismissButton = {
-            TextButton(enabled = !saving, onClick = onDismiss) {
-                Text(stringResource(R.string.playlist_cancel))
-            }
-        }
-    )
 }
 
 /**

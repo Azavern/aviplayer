@@ -27,6 +27,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -125,7 +126,9 @@ fun PlaylistDetailScreen(
                 Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.playlist_edit_title))
             }
             if (!isLoading && !hasError && entries.isNotEmpty()) {
-                IconButton(onClick = onPlayAll) {
+                if (playlist.isToday) FilledIconButton(onClick = onPlayAll, shape = RoundedCornerShape(16.dp)) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.playlist_play_all))
+                } else IconButton(onClick = onPlayAll) {
                     Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.playlist_play_all))
                 }
                 if (!playlist.isToday) IconButton(onClick = onAddVideos) {

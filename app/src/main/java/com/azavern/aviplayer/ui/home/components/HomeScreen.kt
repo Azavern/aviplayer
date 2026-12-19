@@ -384,7 +384,7 @@ fun HomeScreen(
                             Modifier.detailExitBackdrop(playlistExit, background)
                         } else Modifier
                         PlaylistScreen(
-                            todayContent = { TodayControls(uiState, viewModel::restoreToday, viewModel::openTodayCopy, viewModel::setTodayAutoRemove) },
+                            todayContent = { TodayControls(uiState, viewModel::restoreToday, viewModel::openTodayCopy, viewModel::setTodayAutoRemove, interactive = pageActive && openPlaylist == null) },
                             playlists = uiState.playlists,
                             onPlaylistClick = { if (pageActive) viewModel.onPlaylistClicked(it) },
                             onCreatePlaylist = viewModel::createPlaylist,
@@ -400,7 +400,7 @@ fun HomeScreen(
                         )
                         if (openPlaylist != null) {
                             PlaylistDetailScreen(
-                                todayContent = { TodayControls(uiState, viewModel::restoreToday, viewModel::openTodayCopy, viewModel::setTodayAutoRemove) },
+                                todayContent = { TodayControls(uiState, viewModel::restoreToday, viewModel::openTodayCopy, viewModel::setTodayAutoRemove, interactive = pageActive) },
                                 playlist = openPlaylist,
                                 entries = uiState.playlistEntries,
                                 onBack = closePlaylist,

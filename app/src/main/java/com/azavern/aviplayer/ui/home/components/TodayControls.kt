@@ -1,9 +1,16 @@
 package com.azavern.aviplayer.ui.home.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -14,27 +21,60 @@ import androidx.compose.ui.unit.dp
 import com.azavern.aviplayer.R
 import com.azavern.aviplayer.ui.home.HomeUiState
 import com.azavern.aviplayer.ui.theme.withInter
+import com.azavern.aviplayer.ui.theme.withManrope
 
 @Composable
-fun TodayControls(state: HomeUiState, onRestore: () -> Unit, onCopy: () -> Unit, onToggle: (Boolean) -> Unit) {
+fun TodayControls(state: HomeUiState, onRestore: () -> Unit, onCopy: () -> Unit, onToggle: (Boolean) -> Unit, interactive: Boolean = true) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val busy = state.playlistWriteBusy || state.todayLoading
+    var infoOpen by rememberSaveable { mutableStateOf(false) }
+    val busy = state.playlistWriteBusy || state.todayLoading || !interactive
+    LaunchedEffect(busy, interactive) {
+        if (busy) expanded = false
+        if (!interactive) infoOpen = false
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Box {
-            TextButton(onClick = { expanded = true }, enabled = !busy) { Text(stringResource(R.string.today_actions)) }
-            DropdownMenu(expanded = expanded && !busy, onDismissRequest = { expanded = false }) {
-                DropdownMenuItem(text = { Text(stringResource(if (state.playlists.any { it.isToday }) R.string.today_restore else R.string.today_create)) },
-                    onClick = { expanded = false; onRestore() })
-                DropdownMenuItem(text = { Text(stringResource(R.string.today_copy)) }, onClick = { expanded = false; onCopy() })
-                DropdownMenuItem(text = { Text(stringResource(R.string.today_auto_remove)) },
-                    leadingIcon = { Checkbox(checked = state.todayAutoRemove, onCheckedChange = null) },
-                    onClick = { expanded = false; onToggle(!state.todayAutoRemove) })
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                TextButton(onClick = { expanded = !expanded }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.today_actions), style = MaterialTheme.typography.labelLarge.withManrope(), modifier = Modifier.weight(1f, fill = false), maxLines = 2)
+                    Icon(if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null)
+                }
+                DropdownMenu(expanded = expanded && !busy, onDismissRequest = { expanded = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(if (state.playlists.any { it.isToday }) R.string.today_restore else R.string.today_create)) },
+                        leadingIcon = { Icon(Icons.Outlined.Restore, null) },
+                        onClick = { expanded = false; onRestore() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.today_copy)) },
+                        leadingIcon = { Icon(Icons.Outlined.Save, null) },
+                        onClick = { expanded = false; onCopy() }
+                    )
+                    DropdownMenuItem(text = { Text(stringResource(R.string.today_auto_remove)) },
+                        leadingIcon = { Checkbox(checked = state.todayAutoRemove, onCheckedChange = null) },
+                        onClick = { expanded = false; onToggle(!state.todayAutoRemove) })
+                }
+            }
+            FilledTonalButton(
+                onClick = { expanded = false; infoOpen = true }, enabled = interactive,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Icon(Icons.Outlined.Info, null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.today_info_action))
             }
         }
-        Text(stringResource(R.string.today_help), style = MaterialTheme.typography.bodySmall.withInter(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (interactive && (state.playlistWriteBusy || state.todayLoading)) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (state.todayError) Text(stringResource(R.string.today_refresh_error), color = MaterialTheme.colorScheme.error)
     }
+    if (infoOpen && interactive) AlertDialog(
+        onDismissRequest = { infoOpen = false },
+        title = { Text(stringResource(R.string.today_info_title), style = MaterialTheme.typography.headlineSmall.withManrope()) },
+        text = { Text(stringResource(R.string.today_help), style = MaterialTheme.typography.bodyLarge.withInter(), modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) },
+        confirmButton = { TextButton(onClick = { infoOpen = false }) { Text(stringResource(R.string.today_info_close)) } }
+    )
 }
 
 @Composable

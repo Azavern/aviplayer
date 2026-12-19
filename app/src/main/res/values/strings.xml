@@ -368,10 +368,8 @@
     <string name="playlist_edit_title">Edit Playlist</string>
     <string name="playlist_expiry_label">Durasi playlist</string>
     <string name="playlist_expiry_permanent">Permanen</string>
-    <string name="playlist_expiry_keep">Pertahankan kedaluwarsa</string>
     <string name="playlist_expiry_days">%1$d hari</string>
     <string name="playlist_expiry_custom">Tanggal dan jam custom</string>
-    <string name="playlist_expiry_format">yyyy-MM-dd HH:mm (waktu lokal)</string>
     <string name="playlist_expiry_invalid">Masukkan tanggal dan jam lokal yang valid di masa depan.</string>
     <string name="playlist_expiry_until">Kedaluwarsa %1$s</string>
     <string name="playlist_expiry_help">Saat kedaluwarsa, playlist dihapus ketika aplikasi aktif. File video dan antrean pemutaran tetap aman. Pilihan hari dihitung dari sekarang.</string>
@@ -381,7 +379,7 @@
     <string name="today_copy">Simpan Playlist</string>
     <string name="today_auto_remove">Keluarkan video selesai otomatis</string>
     <string name="today_day_only">Hari ini · berakhir saat hari berganti</string>
-    <string name="today_help">Today hanya memuat video dengan tanggal ditambahkan ke HP yang valid pada hari ini. Video tanpa tanggal ini tidak disertakan. File asli tetap tersimpan.</string>
+    <string name="today_help">Today hanya memuat video dengan tanggal ditambahkan ke HP yang valid pada hari ini.\n\nVideo tanpa tanggal ini tidak disertakan.\n\nFile asli tetap tersimpan.</string>
     <string name="today_refresh_error">Today gagal disegarkan. Coba segarkan lagi.</string>
     <string name="today_reserved">Nama Today dicadangkan untuk playlist harian.</string>
     <string name="today_copy_remaining">Isi tersisa</string>
@@ -391,4 +389,17 @@
     <string name="today_selection_order">Urutan %1$d</string>
     <string name="today_copy_help">Salinan permanen memakai nama tanggal Indonesia. Pilihan sendiri disimpan sesuai urutan dipilih. Jika hari berubah atau isi kosong, segarkan dan coba lagi.</string>
     <string name="today_remaining_empty">Today kosong. Pulihkan playlist untuk mengembalikan video hari ini, atau simpan semua video hari ini.</string>
+    <string name="playlist_name_placeholder">Ketik nama playlist</string>
+    <string name="playlist_expiry_forever">Selamanya</string>
+    <string name="playlist_expiry_preview">Berakhir %1$s (waktu lokal)</string>
+    <string name="playlist_custom_day">Tanggal</string>
+    <string name="playlist_custom_month">Bulan</string>
+    <string name="playlist_custom_year">Tahun</string>
+    <string name="playlist_custom_hour">Jam</string>
+    <string name="playlist_custom_minute">Menit</string>
+    <string name="playlist_custom_local">Waktu lokal perangkat. Pilih tanggal dan jam di masa depan.</string>
+    <string name="playlist_custom_apply">Tetapkan</string>
+    <string name="today_info_title">Tentang Today</string>
+    <string name="today_info_action">Info</string>
+    <string name="today_info_close">Tutup</string>
 </resources>

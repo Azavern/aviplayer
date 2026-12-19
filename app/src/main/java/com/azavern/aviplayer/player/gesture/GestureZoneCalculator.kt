@@ -18,6 +18,15 @@ enum class GestureZone { BRIGHTNESS, VOLUME, NONE }
  */
 object GestureZoneCalculator {
 
+    fun isEdgeDragStart(y: Float, height: Float, edge: Float): Boolean =
+        height > 0f && (y < edge || y >= height - edge)
+
+    fun blocksOrdinaryDrag(
+        y: Float, height: Float, edge: Float, controlsVisible: Boolean,
+        topControls: Float, bottomControls: Float
+    ): Boolean = isEdgeDragStart(y, height, edge) ||
+        (controlsVisible && height > 0f && (y < topControls || y > height - bottomControls))
+
     private const val SEEK_FINE_RANGE_MS = 14_000.0
     private const val SEEK_FINE_HALF_DISTANCE_DP = 24.0
     private const val SEEK_DURATION_SHARE = 0.25
