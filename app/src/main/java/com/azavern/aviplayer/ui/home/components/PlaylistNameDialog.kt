@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -65,6 +67,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.azavern.aviplayer.R
+import com.azavern.aviplayer.ui.theme.PopupAppearance
 import com.azavern.aviplayer.ui.theme.withInter
 import com.azavern.aviplayer.ui.theme.withManrope
 import com.azavern.aviplayer.ui.theme.withTabularNumbers
@@ -75,7 +78,7 @@ import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 
-private val PlaylistFieldShape = RoundedCornerShape(16.dp)
+private val PlaylistFieldShape = PopupAppearance.FieldShape
 
 /** The same draft is used by create, edit and both Add to Playlist entry points. */
 @Composable
@@ -104,6 +107,10 @@ fun PlaylistNameDialog(
         if (status.revision != initialRevision) onDismiss()
     }
     AlertDialog(
+        modifier = Modifier.shadow(PopupAppearance.DialogShadow, PopupAppearance.DialogShape),
+        shape = PopupAppearance.DialogShape,
+        containerColor = PopupAppearance.dialogColor,
+        tonalElevation = 0.dp,
         onDismissRequest = { if (!status.busy && !customOpen) onDismiss() },
         title = { Text(title, style = MaterialTheme.typography.headlineSmall.withManrope()) },
         text = {
@@ -117,6 +124,12 @@ fun PlaylistNameDialog(
                     singleLine = true,
                     isError = reservedName,
                     shape = PlaylistFieldShape,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = PopupAppearance.fieldColor,
+                        unfocusedContainerColor = PopupAppearance.fieldColor,
+                        disabledContainerColor = PopupAppearance.fieldColor,
+                        errorContainerColor = PopupAppearance.fieldColor
+                    ),
                     textStyle = MaterialTheme.typography.bodyLarge.withInter(),
                     modifier = Modifier.fillMaxWidth()
                         .semantics { contentDescription = nameLabel }
@@ -137,7 +150,10 @@ fun PlaylistNameDialog(
                         expanded = menuOpen && !status.busy,
                         onDismissRequest = { menuOpen = false },
                         modifier = Modifier.width(with(density) { menuWidth.toDp() }),
-                        shape = RoundedCornerShape(16.dp)
+                        shape = PopupAppearance.MenuShape,
+                        containerColor = PopupAppearance.menuColor,
+                        tonalElevation = 0.dp,
+                        shadowElevation = PopupAppearance.MenuShadow
                     ) {
                         listOf(0, 1, 3, 7, 30, -2).forEach { days ->
                             val isSelected = choice == days
@@ -214,7 +230,7 @@ private fun PlaylistChoiceField(label: String, value: String, expanded: Boolean,
     OutlinedButton(
         onClick = onClick, enabled = enabled, shape = PlaylistFieldShape,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface, containerColor = PopupAppearance.fieldColor),
         border = BorderStroke(if (focused || expanded) 2.dp else 1.dp, if (focused || expanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
         modifier = modifier.fillMaxWidth().heightIn(min = 56.dp).onFocusChanged { focused = it.isFocused }
             .semantics { contentDescription = label }
@@ -236,12 +252,17 @@ private fun PlaylistCustomTimeDialog(initialExpiry: Long?, onDismiss: () -> Unit
     val density = LocalDensity.current
     val windowSize = LocalWindowInfo.current.containerSize
     val largeFont = density.fontScale > 1.1f || with(density) { windowSize.width.toDp() } < 360.dp
+    val wideDateRow = with(density) { windowSize.width.toDp() } >= 440.dp
     val currentYear = LocalDate.now().year
     val years = minOf(currentYear, seed.year)..maxOf(9999, seed.year)
     val days = 1..YearMonth.of(year, month).lengthOfMonth()
     fun changeMonth(value: Int) { month = value; day = day.coerceAtMost(YearMonth.of(year, month).lengthOfMonth()); invalid = false }
     fun changeYear(value: Int) { year = value; day = day.coerceAtMost(YearMonth.of(year, month).lengthOfMonth()); invalid = false }
     AlertDialog(
+        modifier = Modifier.shadow(PopupAppearance.DialogShadow, PopupAppearance.DialogShape),
+        shape = PopupAppearance.DialogShape,
+        containerColor = PopupAppearance.dialogColor,
+        tonalElevation = 0.dp,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.playlist_expiry_custom), style = MaterialTheme.typography.titleLarge.withManrope()) },
         text = {
@@ -250,10 +271,16 @@ private fun PlaylistCustomTimeDialog(initialExpiry: Long?, onDismiss: () -> Unit
                     PlaylistNumberField(R.string.playlist_custom_day, day, days, { it.toString().padStart(2, '0') }, onChange = { day = it; invalid = false })
                     PlaylistNumberField(R.string.playlist_custom_month, month, 1..12, { Month.of(it).getDisplayName(TextStyle.SHORT, Locale.forLanguageTag("id-ID")) }, ::changeMonth)
                     PlaylistNumberField(R.string.playlist_custom_year, year, years, { it.toString() }, ::changeYear)
+                } else if (!wideDateRow) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PlaylistNumberField(R.string.playlist_custom_day, day, days, { it.toString().padStart(2, '0') }, { day = it; invalid = false }, Modifier.weight(1f))
+                        PlaylistNumberField(R.string.playlist_custom_month, month, 1..12, { Month.of(it).getDisplayName(TextStyle.SHORT, Locale.forLanguageTag("id-ID")) }, ::changeMonth, Modifier.weight(1f))
+                    }
+                    PlaylistNumberField(R.string.playlist_custom_year, year, years, { it.toString() }, ::changeYear)
                 } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PlaylistNumberField(R.string.playlist_custom_day, day, days, { it.toString().padStart(2, '0') }, { day = it; invalid = false }, Modifier.weight(1f))
                     PlaylistNumberField(R.string.playlist_custom_month, month, 1..12, { Month.of(it).getDisplayName(TextStyle.SHORT, Locale.forLanguageTag("id-ID")) }, ::changeMonth, Modifier.weight(1.15f))
-                    PlaylistNumberField(R.string.playlist_custom_year, year, years, { it.toString() }, ::changeYear, Modifier.weight(1.15f))
+                    PlaylistNumberField(R.string.playlist_custom_year, year, years, { it.toString() }, ::changeYear, Modifier.weight(1.5f))
                 }
                 if (largeFont) {
                     PlaylistNumberField(R.string.playlist_custom_hour, hour, 0..23, { it.toString().padStart(2, '0') }, onChange = { hour = it; invalid = false })
@@ -297,7 +324,7 @@ private fun PlaylistNumberField(label: Int, value: Int, values: IntRange, text: 
                 val menuWidth = with(density) { width.toDp() }
                     .coerceAtLeast(112.dp * density.fontScale.coerceAtLeast(1f))
                     .coerceAtMost((with(density) { windowSize.width.toDp() } - 32.dp).coerceAtLeast(112.dp))
-                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
+                Surface(shape = PopupAppearance.MenuShape, color = PopupAppearance.menuColor, shadowElevation = PopupAppearance.MenuShadow) {
                     LazyColumn(
                         state = rememberLazyListState(initialFirstVisibleItemIndex = (value - values.first).coerceAtLeast(0)),
                         modifier = Modifier.width(menuWidth).height(minOf(240.dp, with(density) { windowSize.height.toDp() } * 0.45f).coerceAtLeast(48.dp))

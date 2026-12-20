@@ -1,6 +1,7 @@
 package com.azavern.aviplayer.ui.home.components
 
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,17 +13,21 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -97,12 +102,31 @@ fun FolderGridItem(
 
 @Composable
 private fun FolderGridIcon(modifier: Modifier) {
-    Icon(
-        Icons.Filled.Folder,
-        contentDescription = null,
-        tint = MaterialTheme.colorScheme.primary,
-        modifier = modifier
-    )
+    val colors = MaterialTheme.colorScheme
+    Box(modifier.drawWithCache {
+        val back = PathParser().parsePathString("M12 10h25l10 9h35a8 8 0 0 1 8 8v42a7 7 0 0 1-7 7H12a8 8 0 0 1-8-8V18a8 8 0 0 1 8-8Z").toPath()
+        val lip = PathParser().parsePathString("M13 24h68a5 5 0 0 1 5 5v7H9v-8a4 4 0 0 1 4-4Z").toPath()
+        val face = PathParser().parsePathString("M11 30h75a7 7 0 0 1 7 8l-4 31a8 8 0 0 1-8 7H14a8 8 0 0 1-8-7L3 38a7 7 0 0 1 8-8Z").toPath()
+        val backColor = lerp(colors.primary, colors.scrim, 0.32f)
+        val highlight = if (colors.surface.luminance() > colors.onSurface.luminance()) colors.surface else colors.onSurface
+        val light = lerp(colors.primary, highlight, 0.36f)
+        val front = Brush.verticalGradient(listOf(light, colors.primary), startY = 30f, endY = 76f)
+        // Match the old icon's optical bounds; only its artwork changes, never the grid cell.
+        val width = size.width * (20f / 24f)
+        val height = size.height * (16f / 24f)
+        onDrawBehind {
+            withTransform({
+                translate((size.width - width) / 2f, (size.height - height) / 2f)
+                scale(width / 96f, height / 80f, Offset.Zero)
+            }) {
+                drawPath(back, backColor)
+                drawPath(lip, light)
+                // A short tonal shadow under the front lip avoids per-item blur layers.
+                withTransform({ translate(0f, 1.5f) }) { drawPath(face, colors.scrim.copy(alpha = 0.12f)) }
+                drawPath(face, front)
+            }
+        }
+    })
 }
 
 @Composable

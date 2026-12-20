@@ -15,6 +15,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import com.azavern.aviplayer.ui.theme.PopupAppearance
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -35,11 +37,13 @@ fun TodayControls(state: HomeUiState, onRestore: () -> Unit, onCopy: () -> Unit,
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
-                TextButton(onClick = { expanded = !expanded }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
+                FilledTonalButton(onClick = { expanded = !expanded }, enabled = !busy, shape = PopupAppearance.FieldShape, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.today_actions), style = MaterialTheme.typography.labelLarge.withManrope(), modifier = Modifier.weight(1f, fill = false), maxLines = 2)
                     Icon(if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null)
                 }
-                DropdownMenu(expanded = expanded && !busy, onDismissRequest = { expanded = false }) {
+                DropdownMenu(expanded = expanded && !busy, onDismissRequest = { expanded = false },
+                    shape = PopupAppearance.MenuShape, containerColor = PopupAppearance.menuColor,
+                    tonalElevation = 0.dp, shadowElevation = PopupAppearance.MenuShadow) {
                     DropdownMenuItem(
                         text = { Text(stringResource(if (state.playlists.any { it.isToday }) R.string.today_restore else R.string.today_create)) },
                         leadingIcon = { Icon(Icons.Outlined.Restore, null) },
@@ -50,6 +54,7 @@ fun TodayControls(state: HomeUiState, onRestore: () -> Unit, onCopy: () -> Unit,
                         leadingIcon = { Icon(Icons.Outlined.Save, null) },
                         onClick = { expanded = false; onCopy() }
                     )
+                    HorizontalDivider(Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
                     DropdownMenuItem(text = { Text(stringResource(R.string.today_auto_remove)) },
                         leadingIcon = { Checkbox(checked = state.todayAutoRemove, onCheckedChange = null) },
                         onClick = { expanded = false; onToggle(!state.todayAutoRemove) })
@@ -70,6 +75,8 @@ fun TodayControls(state: HomeUiState, onRestore: () -> Unit, onCopy: () -> Unit,
         if (state.todayError) Text(stringResource(R.string.today_refresh_error), color = MaterialTheme.colorScheme.error)
     }
     if (infoOpen && interactive) AlertDialog(
+        modifier = Modifier.shadow(PopupAppearance.DialogShadow, PopupAppearance.DialogShape),
+        shape = PopupAppearance.DialogShape, containerColor = PopupAppearance.dialogColor, tonalElevation = 0.dp,
         onDismissRequest = { infoOpen = false },
         title = { Text(stringResource(R.string.today_info_title), style = MaterialTheme.typography.headlineSmall.withManrope()) },
         text = { Text(stringResource(R.string.today_help), style = MaterialTheme.typography.bodyLarge.withInter(), modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) },
@@ -83,6 +90,8 @@ fun TodayCopyDialog(state: HomeUiState, onMode: (Int) -> Unit, onVideo: (String)
     val busy = state.playlistWriteBusy
     val remaining = state.playlists.firstOrNull { it.isToday }?.videoCount ?: 0
     AlertDialog(onDismissRequest = { if (!busy) onClose() },
+        modifier = Modifier.shadow(PopupAppearance.DialogShadow, PopupAppearance.DialogShape),
+        shape = PopupAppearance.DialogShape, containerColor = PopupAppearance.dialogColor, tonalElevation = 0.dp,
         title = { Text(stringResource(R.string.today_copy)) },
         text = {
             LazyColumn(Modifier.heightIn(max = 440.dp)) {

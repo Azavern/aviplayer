@@ -75,8 +75,7 @@ fun PlaylistScreen(
     listState: LazyListState,
     bottomBarPadding: Dp,
     interactive: Boolean,
-    modifier: Modifier = Modifier,
-    todayContent: @Composable () -> Unit = {}
+    modifier: Modifier = Modifier
 ) {
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
     var renamingId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -94,7 +93,6 @@ fun PlaylistScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                todayContent()
                 Icon(
                     Icons.Outlined.PlaylistPlay,
                     contentDescription = null,
@@ -121,7 +119,6 @@ fun PlaylistScreen(
                 userScrollEnabled = interactive,
                 contentPadding = PaddingValues(bottom = bottomBarPadding + HomeBarStyle.fabReserve)
             ) {
-                item { todayContent() }
                 items(playlists, key = { it.id }) { playlist ->
                     PlaylistCard(
                         playlist = playlist,
