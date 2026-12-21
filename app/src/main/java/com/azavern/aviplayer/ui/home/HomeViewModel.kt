@@ -78,6 +78,11 @@ class HomeViewModel @Inject constructor(
                 }
             }
         }
+        viewModelScope.launch {
+            settingsRepository.getGeneralSettings().catch { error ->
+                if (error !is IOException) throw error
+            }.collect { settings -> _uiState.update { it.copy(showDetailHeading = settings.showDetailHeading) } }
+        }
         // Tema mengikuti SettingsRepository (Milestone 4): HomeActivity
         // meneruskan themeConfig dari state ini ke AppTheme.
         viewModelScope.launch {
@@ -456,7 +461,15 @@ class HomeViewModel @Inject constructor(
     fun createPlaylist(name: String, expiresAt: Long?, onFinished: (Boolean) -> Unit) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
-        writePlaylist(onFinished = onFinished) { playlistRepository.createPlaylist(trimmed, expiresAt) > 0 }
+        var createdId = 0L
+        writePlaylist(onFinished = onFinished, onSaved = {
+            onPlaylistClicked(createdId)
+            _uiState.update { it.copy(playlistPicker = PlaylistVideoPickerState(createdId, trimmed)) }
+            loadPickerVideos()
+        }) {
+            createdId = playlistRepository.createPlaylist(trimmed, expiresAt)
+            createdId > 0
+        }
     }
 
     fun renamePlaylist(playlistId: Long, newName: String, expiresAt: Long?, onFinished: (Boolean) -> Unit) {

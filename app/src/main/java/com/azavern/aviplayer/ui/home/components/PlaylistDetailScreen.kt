@@ -1,8 +1,10 @@
 package com.azavern.aviplayer.ui.home.components
 
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -112,16 +114,21 @@ fun PlaylistDetailScreen(
                 Text(
                     text = playlist.name,
                     style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    modifier = if (playlist.name.length > 32) Modifier.basicMarquee() else Modifier,
+                    maxLines = 1,
+                    overflow = if (playlist.name.length > 32) TextOverflow.Clip else TextOverflow.Ellipsis
                 )
-                if (!isLoading && !hasError) {
-                    Text(
-                        text = stringResource(R.string.playlist_video_count, entries.size),
-                        style = MaterialTheme.typography.bodySmall.withTabularNumbers()
-                    )
-                }
             }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (!isLoading && !hasError) Text(
+                stringResource(R.string.playlist_video_count, entries.size),
+                modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall.withTabularNumbers()
+            )
             if (!playlist.isToday) IconButton(onClick = { editing = true }) {
                 Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.playlist_edit_title))
             }

@@ -15,6 +15,7 @@ import com.azavern.aviplayer.data.model.VideoItem
  * (dibersihkan HomeScreen lewat HomeViewModel.onNavigationHandled).
  */
 data class HomeUiState(
+    val showDetailHeading: Boolean = true,
     val todayAutoRemove: Boolean = true,
     val todayCopyDay: String? = null,
     val todayCopyVideos: List<VideoItem> = emptyList(),

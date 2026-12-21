@@ -200,11 +200,17 @@ class PreferenceDataSource @Inject constructor(
     private val globalLanguage = stringPreferencesKey("audio_track_global_language")
 
     private val ignorePhoneInterruption = booleanPreferencesKey(Constants.PREF_IGNORE_PHONE_INTERRUPTION)
+    private val showDetailHeading = booleanPreferencesKey("show_detail_heading")
     private val menuRightCollapsed = booleanPreferencesKey(Constants.PREF_PLAYER_MENU_RIGHT_COLLAPSED)
 
     fun getGeneralSettings(): Flow<com.azavern.aviplayer.data.model.GeneralSettings> = dataStore.data.map {
-        com.azavern.aviplayer.data.model.GeneralSettings(it[ignorePhoneInterruption] ?: true)
+        com.azavern.aviplayer.data.model.GeneralSettings(
+            ignorePhoneInterruption = it[ignorePhoneInterruption] ?: true,
+            showDetailHeading = it[showDetailHeading] ?: true
+        )
     }
+
+    suspend fun setShowDetailHeading(show: Boolean) { dataStore.edit { it[showDetailHeading] = show } }
 
     suspend fun setIgnorePhoneInterruption(ignore: Boolean) { dataStore.edit { it[ignorePhoneInterruption] = ignore } }
 

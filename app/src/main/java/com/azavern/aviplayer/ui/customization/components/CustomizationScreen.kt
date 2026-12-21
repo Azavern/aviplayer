@@ -113,6 +113,7 @@ fun CustomizationScreen(
                         settings = uiState.generalSettings,
                         failed = uiState.generalSettingsFailed,
                         onIgnorePhoneChanged = onIgnorePhoneChanged,
+                        onShowDetailHeadingChanged = viewModel::setShowDetailHeading,
                         phonePermissionGranted = phonePermissionGranted,
                         phonePermissionDenied = phonePermissionDenied,
                         onRequestPermission = onRequestPhonePermission,

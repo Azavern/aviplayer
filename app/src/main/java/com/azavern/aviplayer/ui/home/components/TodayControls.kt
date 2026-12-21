@@ -37,7 +37,11 @@ fun TodayControls(state: HomeUiState, onRestore: () -> Unit, onCopy: () -> Unit,
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
-                FilledTonalButton(onClick = { expanded = !expanded }, enabled = !busy, shape = PopupAppearance.FieldShape, modifier = Modifier.heightIn(min = 48.dp)) {
+                TextButton(
+                    onClick = { expanded = !expanded }, enabled = !busy,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text(stringResource(R.string.today_actions), style = MaterialTheme.typography.labelLarge.withManrope(), modifier = Modifier.weight(1f, fill = false), maxLines = 2)
                     Icon(if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null)
                 }
@@ -60,15 +64,14 @@ fun TodayControls(state: HomeUiState, onRestore: () -> Unit, onCopy: () -> Unit,
                         onClick = { expanded = false; onToggle(!state.todayAutoRemove) })
                 }
             }
-            FilledTonalButton(
+            IconButton(
                 onClick = { expanded = false; infoOpen = true }, enabled = interactive,
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                modifier = Modifier.heightIn(min = 48.dp)
+                modifier = Modifier.size(48.dp)
             ) {
-                Icon(Icons.Outlined.Info, null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.today_info_action))
+                Icon(
+                    Icons.Outlined.Info, contentDescription = stringResource(R.string.today_info_title),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
         if (interactive && (state.playlistWriteBusy || state.todayLoading)) LinearProgressIndicator(Modifier.fillMaxWidth())

@@ -22,6 +22,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import com.azavern.aviplayer.ui.theme.PopupAppearance
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -250,16 +252,19 @@ internal fun PlaylistVideoPickerScreen(
     when (val confirmation = picker.confirmation) {
         is PlaylistPickerConfirmation.Duplicates -> AlertDialog(
             onDismissRequest = viewModel::dismissPlaylistPickerConfirmation,
-            title = { Text(stringResource(R.string.playlist_picker_duplicates_title)) },
-            text = { Text(stringResource(R.string.playlist_picker_duplicates_message, confirmation.paths.size)) },
+            title = { Text(stringResource(R.string.playlist_picker_duplicates_title, confirmation.paths.size)) },
+            shape = PopupAppearance.DialogShape, containerColor = PopupAppearance.dialogColor,
+            text = { Text(stringResource(R.string.playlist_picker_duplicates_message)) },
             confirmButton = {
-                TextButton(onClick = { viewModel.addPlaylistPickerVideos(keepDuplicates = true) }) {
-                    Text(stringResource(R.string.playlist_picker_keep_duplicates))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = viewModel::ignorePlaylistDuplicates) {
-                    Text(stringResource(R.string.playlist_picker_ignore_duplicates))
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = viewModel::ignorePlaylistDuplicates, shape = PopupAppearance.FieldShape,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.playlist_picker_ignore_duplicates))
+                    }
+                    FilledTonalButton(onClick = { viewModel.addPlaylistPickerVideos(keepDuplicates = true) },
+                        shape = PopupAppearance.FieldShape, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.playlist_picker_keep_duplicates))
+                    }
                 }
             }
         )

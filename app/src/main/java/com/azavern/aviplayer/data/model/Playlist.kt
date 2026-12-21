@@ -13,7 +13,7 @@ data class PlaylistInfo(
     val createdAt: Long,
     val expiresAt: Long? = null,
     val isToday: Boolean = false,
-    val thumbnailPaths: List<String>    // maks 3, untuk strip thumbnail
+    val thumbnailPaths: List<String>    // maks 4, untuk kolase thumbnail
 )
 
 data class PlaylistEntry(

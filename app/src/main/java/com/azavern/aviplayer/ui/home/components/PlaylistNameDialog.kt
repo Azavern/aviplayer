@@ -62,7 +62,6 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
@@ -177,8 +176,7 @@ fun PlaylistNameDialog(
                         }
                     }
                 }
-                // Reserve the same preview/error space so custom selection never grows this dialog.
-                Box(Modifier.fillMaxWidth().height(with(density) { 54.sp.toDp() })) {
+                if (reservedName || invalid || (choice == -2 && customExpiry != null)) {
                     val message = when {
                         reservedName -> stringResource(R.string.today_reserved)
                         invalid -> stringResource(R.string.playlist_expiry_invalid)
@@ -191,7 +189,6 @@ fun PlaylistNameDialog(
                         maxLines = 3, overflow = TextOverflow.Ellipsis
                     )
                 }
-                Text(stringResource(R.string.playlist_expiry_help), style = MaterialTheme.typography.bodySmall.withInter())
             }
         },
         confirmButton = {

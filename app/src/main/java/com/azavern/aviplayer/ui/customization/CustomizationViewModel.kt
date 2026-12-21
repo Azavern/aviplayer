@@ -155,6 +155,15 @@ class CustomizationViewModel @Inject constructor(
         }
     }
 
+    fun setShowDetailHeading(show: Boolean) {
+        viewModelScope.launch {
+            try {
+                settingsRepository.setShowDetailHeading(show)
+                _uiState.update { it.copy(generalSettingsFailed = false) }
+            } catch (_: IOException) { _uiState.update { it.copy(generalSettingsFailed = true) } }
+        }
+    }
+
     fun setIgnorePhoneInterruption(ignore: Boolean) {
         viewModelScope.launch {
             try {

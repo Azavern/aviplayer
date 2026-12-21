@@ -86,8 +86,8 @@
     <string name="playlist_picker_occurrences">%1$d kali di playlist</string>
     <string name="playlist_picker_selection_number">Ke-%1$d</string>
     <string name="playlist_picker_remove_from">Hapus dari playlist</string>
-    <string name="playlist_picker_duplicates_title">Video sudah ada di playlist</string>
-    <string name="playlist_picker_duplicates_message">Jumlah video duplikat: %1$d. Abaikan untuk melepasnya dari pilihan. Video lain tetap terpilih.</string>
+    <string name="playlist_picker_duplicates_title">%1$d video duplikat</string>
+    <string name="playlist_picker_duplicates_message">Abaikan untuk melepasnya dari pilihan. Video lain tetap terpilih.</string>
     <string name="playlist_picker_keep_duplicates">Tambah duplikat</string>
     <string name="playlist_picker_ignore_duplicates">Abaikan video duplikat</string>
     <string name="playlist_picker_remove_title">Hapus kemunculan video</string>
@@ -372,7 +372,6 @@
     <string name="playlist_expiry_custom">Tanggal dan jam custom</string>
     <string name="playlist_expiry_invalid">Masukkan tanggal dan jam lokal yang valid di masa depan.</string>
     <string name="playlist_expiry_until">Kedaluwarsa %1$s</string>
-    <string name="playlist_expiry_help">Saat kedaluwarsa, playlist dihapus ketika aplikasi aktif. File video dan antrean pemutaran tetap aman. Pilihan hari dihitung dari sekarang.</string>
     <string name="today_actions">Today · Opsi</string>
     <string name="today_create">Buat Today</string>
     <string name="today_restore">Pulihkan playlist</string>
@@ -402,4 +401,6 @@
     <string name="today_info_title">Tentang Today</string>
     <string name="today_info_action">Info</string>
     <string name="today_info_close">Tutup</string>
+    <string name="general_detail_heading">Tampilkan heading di detail</string>
+    <string name="general_detail_heading_description">Tampilkan AviPlayer, Segarkan, dan Pengaturan di detail folder dan playlist. Mode pilih tetap memakai heading seleksi.</string>
 </resources>

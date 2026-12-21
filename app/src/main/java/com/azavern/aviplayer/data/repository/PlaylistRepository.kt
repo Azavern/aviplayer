@@ -180,7 +180,7 @@ class PlaylistRepository @Inject constructor(
         rows.filterNot { it.isToday }.mapNotNull { it.expiresAt }.minOrNull()
     }
 
-    /** Semua playlist + ringkasannya (jumlah video, total durasi, maks 3 thumbnail). */
+    /** Semua playlist + ringkasannya (jumlah video, total durasi, maks 4 thumbnail). */
     fun getAllPlaylists(): Flow<List<PlaylistInfo>> = combine(
         playlistDao.getAll(),
         entryDao.getAll()
@@ -196,7 +196,7 @@ class PlaylistRepository @Inject constructor(
                 createdAt = playlist.createdAt,
                 expiresAt = playlist.expiresAt,
                 isToday = playlist.isToday,
-                thumbnailPaths = own.take(3).map { it.videoPath }
+                thumbnailPaths = own.take(4).map { it.videoPath }
             )
         }
     }

@@ -358,7 +358,7 @@ Daftar vertikal kartu: Surface, radius LG 20dp, bayangan MD, padding 20dp, jarak
 └────────────────────────────────────────┘
 ```
 
-- Strip thumbnail: **2–3** thumbnail pertama, **bertumpuk dengan offset tipis** (ukuran dan offset: ⚠PT-39).
+- Kolase maksimal **4 thumbnail pertama** dalam satu bidang 120dp dengan rasio 16:9: 1 gambar penuh; 2 gambar atas–bawah; 3 gambar dengan satu di kiri setinggi bidang dan dua bertumpuk di kanan; 4 gambar dalam grid 2×2. Sudut luar 8dp, jarak dalam 2dp, tiap gambar memakai crop. Playlist tanpa thumbnail tetap memakai placeholder.
 - Nama playlist H4 18sp tebal; "jumlah video · total durasi" di bawahnya (Body Small, Text Secondary).
 - **FAB `+`** pojok kanan bawah: isian aksen, radius LG, bayangan SM, ikon 24dp, area ≥ 48dp.
 - Kosong: keadaan kosong dengan ilustrasi (§10.1).
@@ -370,7 +370,7 @@ Daftar vertikal kartu: Surface, radius LG 20dp, bayangan MD, padding 20dp, jarak
 
 ### 6.2a Durasi playlist biasa (2.11.0; dialog 2.13.0)
 - Buat dan **Edit Playlist** memakai komponen dialog nama/durasi yang sama dari FAB, detail, Tambah ke Playlist satu video, dan Tambah ke Playlist pilihan. Label **Nama playlist** berada di atas field dengan placeholder **Ketik nama playlist**. Berikutnya label **Durasi playlist** dan field pemilih; dropdown di bawahnya memuat **Selamanya**, **1 / 3 / 7 / 30 hari**, serta **Tanggal dan jam custom** berikon kalender. Pilihan aktif mempunyai centang dan latar tonal tema. Batal serta tombol utama Buat/Simpan berada di kanan bawah; nama kosong, nama Today, dan operasi simpan menonaktifkan tombol utama. Garis field yang fokus memakai aksen tema.
-- Preset memakai hari kalender lokal dari saat menyimpan; jam mengikuti resolusi zona sistem saat loncatan DST. Custom membuka popup tambahan di atas dialog utama, dengan dropdown **Tanggal, Bulan, Tahun, Jam, Menit**. Pada ruang kecil/font besar, field tersusun vertikal dan popup dapat digulir; daftar tahun memakai lazy list. Hari mengikuti panjang bulan/tahun kabisat. Waktu lokal wajib valid dan di masa depan; gap DST ditolak, overlap memakai offset pertama. Batal tidak mengganti pilihan sebelumnya. Sesudah Tetapkan, pratinjau **Berakhir [hari, tanggal, jam] (waktu lokal)** memakai ruang tetap sebelum penjelasan kedaluwarsa, sehingga pemilihan custom tidak mengembangkan dialog utama.
+- Preset memakai hari kalender lokal dari saat menyimpan; jam mengikuti resolusi zona sistem saat loncatan DST. Custom membuka popup tambahan di atas dialog utama, dengan dropdown **Tanggal, Bulan, Tahun, Jam, Menit**. Pada ruang kecil/font besar, field tersusun vertikal dan popup dapat digulir; daftar tahun memakai lazy list. Hari mengikuti panjang bulan/tahun kabisat. Waktu lokal wajib valid dan di masa depan; gap DST ditolak, overlap memakai offset pertama. Batal tidak mengganti pilihan sebelumnya. Sesudah Tetapkan, pratinjau **Berakhir [hari, tanggal, jam] (waktu lokal)** hanya tampil saat dipilih. Revisi terbaru Veo menghapus penjelasan dan cadangan ruang kosong; tinggi mengikuti konten aktual.
 - Selamanya berarti timestamp kosong; playlist lama dan Playlist NN otomatis tetap permanen. Edit mempertahankan timestamp tepatnya sampai pilihan diubah; pilih hari/custom untuk memperpanjang atau Selamanya untuk membatalkannya. Daftar dan detail tetap menampilkan **Permanen** atau **Kedaluwarsa [tanggal, jam, zona]**. Input dipertahankan saat konfigurasi berubah dan kegagalan; selama simpan, input/aksi tutup dikunci untuk mencegah pengiriman ganda.
 - Saat aplikasi terlihat, satu timer mengikuti kedaluwarsa terdekat. Periksa ulang ketika foreground, tab/daftar/detail playlist dibuka serta jam/zona berubah. Ketika aplikasi tertutup, penghapusan menunggu aplikasi aktif lagi. Playlist kedaluwarsa dan entri relasinya dihapus; file video, posisi putar, antrean dan sesi yang sedang berjalan tidak disentuh. Detail/pemilih menutup ketika playlist induk hilang.
 
@@ -604,7 +604,7 @@ Kontrol yang dipakai di editor:
 | Kolom daftar folder | 1, 2, 4 | 4 |
 | Jarak antar item grid | 8dp | — |
 | Baris nama video / nama folder | maks 2 / maks 1 | — |
-| Strip thumbnail playlist | 2–3 thumbnail, bertumpuk offset tipis | — |
+| Kolase thumbnail playlist | Maksimal 4, bidang 120dp × rasio 16:9; susunan 1 / 2 atas–bawah / 3 kiri+kanan bertumpuk / 4 grid 2×2 | — |
 | Tab navigasi | 3 (Video, Folder, Daftar Putar) | Video |
 | Tema bawaan | Sistem | Sistem |
 | Aksen bawaan | `#6655F5` (Terang) / `#7FB4F5` (Gelap dan AMOLED) | Mengikuti mode |
@@ -745,5 +745,13 @@ Kontrol yang dipakai di editor:
 ### Polesan kandidat 2.13.0: ikon folder dan popup
 - Veo memilih ikon folder opsi B: punggung lebih gelap, bibir terang, muka dengan gradasi halus dari warna tema. Artwork memakai batas optis ikon lama; ukuran sel, jarak, label, pilihan 1/2/3/4 kolom dan pilihan tersimpan tetap. Tidak ada blur atau bitmap per ikon.
 - Dialog nama/durasi, custom, Info Today dan Simpan Today berbagi token PopupAppearance: radius dialog24/menu16/field12dp, warna permukaan bertingkat dari surface/onSurface, elevasi bayangan dialog12/menu8dp. Dropdown memakai tingkat lebih terang; field memakai surface. Ini tahap polesan komponen playlist/Today, bukan perubahan seluruh popup player/pengaturan.
-- Today · Opsi mendapat bidang tonal dan pemisah sebelum pilihan auto-remove. Callback dan aturan Today tetap.
+- Revisi terbaru Today · Opsi memakai teks dan chevron tanpa bidang tombol; Info berupa ikon saja dengan target sentuh 48dp dan label aksesibilitas Tentang Today. Pemisah sebelum pilihan auto-remove, callback, dan aturan Today tetap.
 - Pada popup custom lebar ponsel, tanggal/bulan berbagi baris dan tahun memakai baris penuh. Layar lebar dapat memakai tiga kolom; font besar tetap bertumpuk. Pemilih tahun tidak mengandalkan ellipsis untuk empat digit pada Redmi. Popup tambahan tetap tidak mengubah tinggi dialog induk.
+
+### Revisi kandidat: playlist, grid dan heading detail
+- Dialog buat/edit menghapus penjelasan kedaluwarsa dan ruang pratinjau kosong. Pratinjau custom/error tetap tampil saat relevan; tinggi kini mengikuti konten aktual sesuai koreksi gap Veo, menggantikan cadangan tinggi tetap sebelumnya.
+- Header detail playlist hanya berisi Back dan judul. Judul lebih dari32 karakter memakai basicMarquee ketika benar-benar melampaui ruang. Jumlah video dan aksi edit/putar/tambah berada di baris berikutnya. Tidak mengubah antrean maupun aturan Today.
+- Grid folder2/3/4 kolom mencadangkan dua baris nama dan dua baris metadata, sehingga kartu dan label sejajar meski nama pendek/panjang. Layout1 kolom tetap seperti sebelumnya.
+- Umum → Tampilkan heading di detail, bawaan aktif, tersimpan di DataStore; hanya detail folder/playlist yang terpengaruh. Selector playlist dan mode pilih biasa mempertahankan heading, jumlah terpilih serta pilih semua. Ikon pengaturan memakai VectorDrawable dari aset Veo (1.000byte; SVG8.588byte), ditint onSurface.
+- Membuat playlist lewat FAB membuka selector video milik playlist baru. Jalur Buat Baru sambil menambahkan video/pilihan tetap mempertahankan aksi tambah yang telah dipilih.
+- Konfirmasi duplikat menampilkan jumlah pada judul, keterangan singkat, tombol utama Abaikan video duplikat dan tombol tonal Tambah duplikat bertumpuk selebar dialog. Back/ketuk luar tetap membatalkan konfirmasi; callback abaikan/tambah tidak diubah.

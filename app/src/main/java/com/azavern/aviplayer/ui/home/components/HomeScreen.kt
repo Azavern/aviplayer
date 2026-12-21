@@ -28,7 +28,7 @@ import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -242,7 +242,7 @@ fun HomeScreen(
                         }
                     }
                 )
-            } else {
+            } else if (!detailOpen || uiState.showDetailHeading) {
                 TopAppBar(
                     title = { Text(stringResource(R.string.app_name)) },
                     actions = {
@@ -256,7 +256,8 @@ fun HomeScreen(
                         }
                         IconButton(onClick = onNavigateToCustomization) {
                             Icon(
-                                imageVector = Icons.Rounded.Tune,
+                                painter = painterResource(R.drawable.ic_settings),
+                                tint = MaterialTheme.colorScheme.onSurface,
                                 contentDescription = stringResource(R.string.customization_title)
                             )
                         }

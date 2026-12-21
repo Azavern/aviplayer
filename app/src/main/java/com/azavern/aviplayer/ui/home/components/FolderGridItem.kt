@@ -139,6 +139,7 @@ private fun FolderGridLabels(folder: FolderItem, compact: Boolean, modifier: Mod
             textAlign = alignment,
             style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
+            minLines = if (centered) 2 else 1,
             maxLines = maxLines,
             overflow = TextOverflow.Ellipsis
         )
@@ -147,6 +148,9 @@ private fun FolderGridLabels(folder: FolderItem, compact: Boolean, modifier: Mod
             modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
             textAlign = alignment,
             style = MaterialTheme.typography.bodySmall.withTabularNumbers(),
+            minLines = if (centered) 2 else 1,
+            maxLines = if (centered) 2 else Int.MAX_VALUE,
+            overflow = TextOverflow.Ellipsis,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }

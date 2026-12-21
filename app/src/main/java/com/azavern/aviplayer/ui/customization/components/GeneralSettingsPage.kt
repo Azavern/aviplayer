@@ -26,6 +26,7 @@ import com.azavern.aviplayer.data.model.GeneralSettings
 internal fun GeneralSettingsPage(
     settings: GeneralSettings?,
     failed: Boolean,
+    onShowDetailHeadingChanged: (Boolean) -> Unit,
     onIgnorePhoneChanged: (Boolean) -> Unit,
     phonePermissionGranted: Boolean,
     phonePermissionDenied: Boolean,
@@ -35,6 +36,17 @@ internal fun GeneralSettingsPage(
 ) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (settings != null) {
+            Row(Modifier.fillMaxWidth().toggleable(settings.showDetailHeading, role = Role.Switch,
+                onValueChange = onShowDetailHeadingChanged).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(stringResource(R.string.general_detail_heading), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.general_detail_heading_description), style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = settings.showDetailHeading, onCheckedChange = null)
+            }
+        }
         Text(stringResource(R.string.general_ignore_interruptions), style = MaterialTheme.typography.titleMedium)
         if (failed) {
             Text(stringResource(R.string.general_settings_failed), color = MaterialTheme.colorScheme.error)

@@ -262,3 +262,31 @@ Spot-check ADB APK polesan final: folder B dan popup custom berhasil dirender; t
 Instruksi terbaru Veo menggantikan kebijakan UI lama yang menyediakan Today · Opsi/Buat Today pada daftar saat Today absen. Slot todayContent dihapus dari PlaylistScreen dan pemanggil daftarnya; detail tetap merender kontrol tepat di bawah header hanya ketika playlist.isToday. Daftar kosong bersih, daftar playlist biasa juga tanpa kontrol Today. Detail Today berisi maupun kosong setelah semua video keluar tetap mempunyai Opsi/Info/Pulihkan/Simpan dan keadaan kosong semula. Tidak ada perubahan resolver tanggal, rollover, exclusion/restore, auto-remove, database atau antrean. Tanpa ADB/emulator sesuai Veo. Veo mengizinkan commit/push koreksi ini bersama polesan lokal sebelumnya; tes perangkat koreksi ini tetap belum terbukti.
 
 Verifikasi koreksi kontrol Today: assembleDebug/lintDebug/assembleProfile lulus (today-controls-scope-final.log, 2m19s); lint0error32warning, tanpa tambahan. 48 probe siklus Today dan24 probe aturan aktual lulus. Audit kepemilikan render memverifikasi tidak ada slot kontrol di kedua cabang daftar dan guard isToday di detail berada sebelum cabang isi/kosong. Ini pemeriksaan kode, bukan render perangkat. APK app/build/checkpoints/apk/aviplayer-2.13.0-code21-profile-today-controls-fix.apk, versi2.13.0/code21 tetap. Commit/push bersama polesan dan arsip answer_030 disetujui Veo; tautan path absolut arsip disanitasi. Menunggu tes Redmi, tanpa ADB/emulator/tag/release.
+
+### Revisi visual playlist/grid/heading berikutnya (lokal)
+Baseline5bc2972. Veo menunjuk tiga gambar dariku/img dan gear dariku/assets; dariku/ignore tidak dibaca. Memperbaiki gap dialog (penjelasan dihapus), header detail/judul panjang, penyelarasan kartu grid, heading detail opsional tersimpan (bawaan tampil; klarifikasi Veo hanya detail folder/playlist), gearXML bertint, FAB buat playlist membuka selector, dialog duplikat dua tombol vertikal. Versi2.13.0/code21 tetap; belum commit/push atau dinyatakan lulus Redmi. Tidak ada migrasi Room/dependency/izin baru.
+
+Verifikasi revisi playlist/heading/grid: assembleDebug, lintDebug, assembleProfile lulus (playlist-heading-grid-final2.log,6m39s); percobaan pertama gagal akibat import height terhapus, telah dipulihkan. Lint0error33warning: tambahan1 PluralsCandidate untuk judul "%d video duplikat", saran lokalisasi; Bahasa Indonesia memakai frasa sama untuk satu/banyak, tidak ada suppress. 48TodayCycle+24TodayRules+21PlaylistExpiry=93probe lulus. Audit kode memastikan selector/mode pilih mendahului guard heading, pembukaan picker hanya dari onSaved setelah insert sukses, layout1 kolom tetap, Room/aturan duplikat tidak berubah. Ini bukan tes integrasi UI/perangkat.
+APK lokal app/build/checkpoints/apk/aviplayer-2.13.0-code21-profile-playlist-heading-grid.apk,10.830.575byte, package com.azavern.aviplayer versi2.13.0/code21. Tidak dipasang otomatis; tanpa ADB/emulator, commit/push/tag/release. Dariku/ignore tidak dibaca. Tes Redmi berikutnya: dialog tanpa teks/gap; custom preview/validasi/batal; judul panjang dan aksi baris kedua; grid2/3/4+font besar vs1kolom; headingON/OFF hanya pada detail dan tetap setelah restart, kedua mode selector tidak berubah; FAB buat langsung selector, Back/kegagalan; abaikan duplikat mempertahankan video lain, tambah duplikat dan batal konfirmasi; Today tetap hanya di detail.
+
+Berkas revisi (17):
+- `UI.md`
+- `app/src/main/java/com/azavern/aviplayer/data/model/GeneralSettings.kt`
+- `app/src/main/java/com/azavern/aviplayer/data/repository/SettingsRepository.kt`
+- `app/src/main/java/com/azavern/aviplayer/data/source/PreferenceDataSource.kt`
+- `app/src/main/java/com/azavern/aviplayer/ui/customization/CustomizationViewModel.kt`
+- `app/src/main/java/com/azavern/aviplayer/ui/customization/components/CustomizationScreen.kt`
+- `app/src/main/java/com/azavern/aviplayer/ui/customization/components/GeneralSettingsPage.kt`
+- `app/src/main/java/com/azavern/aviplayer/ui/home/HomeUiState.kt`
+- `app/src/main/java/com/azavern/aviplayer/ui/home/HomeViewModel.kt`
+- `app/src/main/java/com/azavern/aviplayer/ui/home/components/FolderGridItem.kt`
+- `app/src/main/java/com/azavern/aviplayer/ui/home/components/HomeScreen.kt`
+- `app/src/main/java/com/azavern/aviplayer/ui/home/components/PlaylistDetailScreen.kt`
+- `app/src/main/java/com/azavern/aviplayer/ui/home/components/PlaylistNameDialog.kt`
+- `app/src/main/java/com/azavern/aviplayer/ui/home/components/PlaylistVideoPickerScreen.kt`
+- `app/src/main/res/values/strings.xml`
+- `docs/plan/PLANNING-road_to_3.0.0.md`
+- `app/src/main/res/drawable/ic_settings.xml`
+
+### Persetujuan checkpoint gabungan dan tes USB
+Veo mengonfirmasi pekerjaan sebelah selesai dan mengizinkan push gabungan, lalu build dan tes ADB viaUSB, tanpa emulator. Ini menggantikan penahanan commit/push revisi lokal sebelumnya, termasuk perubahan samping Today teks+chevron/ikon Info dan kolase maksimal4thumbnail (1penuh,2vertikal,3kiri+2kanan,4grid2x2). Batas metadata thumbnail repository naik3→4 tanpa mengubah jumlah/durasi/urutan atau aturan Today. Build lama tidak memverifikasi delta samping; verifikasi gabungan dilakukan setelah push sesuai urutan Veo. Tes perangkat tetap dicatat terpisah dari build.

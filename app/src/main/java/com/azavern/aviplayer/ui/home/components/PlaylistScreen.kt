@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -60,7 +61,7 @@ internal data class PlaylistWriteStatus(val busy: Boolean = false, val revision:
 internal val LocalPlaylistWriteStatus = staticCompositionLocalOf { PlaylistWriteStatus() }
 
 /**
- * Tab Playlist (Milestone 10): kartu per playlist (strip maks 3
+ * Tab Playlist (Milestone 10): kartu per playlist (kolase maks 4
  * thumbnail, nama, jumlah video + total durasi), menu rename/hapus,
  * dan FAB untuk membuat playlist baru. Detail & pemutaran ada di
  * PlaylistDetailScreen.
@@ -215,36 +216,7 @@ private fun PlaylistCard(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(modifier = Modifier.width(120.dp)) {
-            if (playlist.thumbnailPaths.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(8.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Outlined.PlaylistPlay,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            } else {
-                playlist.thumbnailPaths.forEach { path ->
-                    AsyncImage(
-                        model = path,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .weight(1f)
-                            .aspectRatio(16f / 9f)
-                            .padding(end = 2.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                    )
-                }
-            }
-        }
+        PlaylistThumbnailCollage(playlist.thumbnailPaths)
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -291,6 +263,56 @@ private fun PlaylistCard(
             }
         }
     }
+}
+
+private val PlaylistThumbnailGap = 2.dp
+
+@Composable
+private fun PlaylistThumbnailCollage(paths: List<String>) {
+    val thumbnails = paths.take(4)
+    Box(
+        modifier = Modifier.width(120.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        when (thumbnails.size) {
+            0 -> Icon(
+                Icons.Outlined.PlaylistPlay,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            1 -> PlaylistThumbnail(thumbnails[0], Modifier.fillMaxSize())
+            2 -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(PlaylistThumbnailGap)) {
+                thumbnails.forEach { path ->
+                    PlaylistThumbnail(path, Modifier.fillMaxWidth().weight(1f))
+                }
+            }
+            3 -> Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(PlaylistThumbnailGap)) {
+                PlaylistThumbnail(thumbnails[0], Modifier.weight(1f).fillMaxHeight())
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(PlaylistThumbnailGap)) {
+                    PlaylistThumbnail(thumbnails[1], Modifier.fillMaxWidth().weight(1f))
+                    PlaylistThumbnail(thumbnails[2], Modifier.fillMaxWidth().weight(1f))
+                }
+            }
+            else -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(PlaylistThumbnailGap)) {
+                for (row in 0..1) {
+                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(PlaylistThumbnailGap)) {
+                        PlaylistThumbnail(thumbnails[row * 2], Modifier.weight(1f).fillMaxHeight())
+                        PlaylistThumbnail(thumbnails[row * 2 + 1], Modifier.weight(1f).fillMaxHeight())
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaylistThumbnail(path: String, modifier: Modifier) {
+    AsyncImage(
+        model = path,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier
+    )
 }
 
 /**
