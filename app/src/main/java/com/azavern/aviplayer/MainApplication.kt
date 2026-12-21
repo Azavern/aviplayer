@@ -7,6 +7,8 @@ import coil3.SingletonImageLoader
 import coil3.video.VideoFrameDecoder
 import com.azavern.aviplayer.audio.AppAudioLifecycle
 import com.azavern.aviplayer.audio.AppAudioManager
+import com.azavern.aviplayer.thumbnail.LocalVideoThumbnailDecoder
+import com.azavern.aviplayer.thumbnail.LocalVideoThumbnailKeys
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -14,8 +16,7 @@ import javax.inject.Inject
  * Entry point global aplikasi. Anotasi [HiltAndroidApp] memicu pembuatan
  * component DI tingkat aplikasi (Blueprint Milestone 0 butir 4).
  *
- * Milestone 3: mendaftarkan VideoFrameDecoder Coil 3 supaya thumbnail
- * daftar video diambil dari frame video lokal itu sendiri.
+ * Thumbnail lokal memakai pemilihan frame nonblank dan cache bersama Coil.
  */
 @HiltAndroidApp
 class MainApplication : Application(), SingletonImageLoader.Factory {
@@ -36,6 +37,8 @@ class MainApplication : Application(), SingletonImageLoader.Factory {
     override fun newImageLoader(context: PlatformContext): ImageLoader {
         return ImageLoader.Builder(context)
             .components {
+                add(LocalVideoThumbnailKeys())
+                add(LocalVideoThumbnailDecoder.Factory())
                 add(VideoFrameDecoder.Factory())
             }
             .build()
